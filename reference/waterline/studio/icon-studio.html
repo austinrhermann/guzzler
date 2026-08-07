@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Waterline — Icon Bench</title>
+<style>
+  :root {
+    --ink:        #08111b;
+    --panel:      #0f1e2c;
+    --panel-hi:   #16293a;
+    --rule:       #1e3648;
+    --water-top:  #6aaef8;
+    --water-bot:  #2f7fd4;
+    --foam:       #cfe6ff;
+    --text:       #e6f2f8;
+    --text-mute:  #7f9db2;
+    --text-faint: #4d6b81;
+    --amber:      #e8a33d;
+    --alarm:      #e2645c;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+    --ui: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--ink); }
+  body {
+    margin: 0; font-family: var(--ui); color: var(--text);
+    background: radial-gradient(120% 80% at 50% -20%, #123047 0%, transparent 60%), var(--ink);
+    min-height: 100vh; -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 32px 24px 80px; }
+
+  .masthead {
+    display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap;
+    padding-bottom: 14px; margin-bottom: 28px; border-bottom: 1px solid var(--rule);
+  }
+  .masthead h1 { margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -0.01em; }
+  .masthead .sub {
+    font-family: var(--mono); font-size: 11px; color: var(--text-faint);
+    letter-spacing: 0.08em; text-transform: uppercase;
+  }
+  .masthead .spacer { flex: 1; }
+
+  .cols { display: grid; grid-template-columns: 1fr 330px; gap: 28px; align-items: start; }
+  @media (max-width: 980px) { .cols { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--panel); border: 1px solid var(--rule);
+    border-radius: 10px; padding: 18px; margin-bottom: 20px;
+  }
+  .card > h2 {
+    margin: 0 0 14px; font-family: var(--mono); font-size: 10px; font-weight: 500;
+    letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-faint);
+  }
+
+  .bars { display: flex; flex-direction: column; gap: 10px; }
+  .bar {
+    height: 24px; display: flex; align-items: center; justify-content: flex-end;
+    gap: 14px; padding: 0 10px 0 12px; border-radius: 6px; font-size: 13px;
+    overflow: hidden;
+  }
+  .bar.light { background: rgba(246,246,247,0.94); color: #1d1d1f; }
+  .bar.dark  { background: rgba(28,28,30,0.96);   color: #f5f5f7; }
+  .bar .left { margin-right: auto; display: flex; gap: 16px; align-items: center; }
+  .bar .app { font-weight: 600; }
+  .bar .item { opacity: 0.85; }
+  .bar canvas { display: block; }
+  .bar .clock { font-variant-numeric: tabular-nums; opacity: 0.9; }
+  .bar-note {
+    font-family: var(--mono); font-size: 10px; color: var(--text-faint);
+    margin-top: 12px; letter-spacing: 0.04em;
+  }
+
+  .strip { display: flex; flex-wrap: wrap; gap: 2px; align-items: flex-end; }
+  .strip .cell {
+    display: flex; flex-direction: column; align-items: center; gap: 7px;
+    padding: 10px 8px 8px; border-radius: 6px; min-width: 76px;
+    border: 1px solid transparent;
+  }
+  .strip .cell.now { background: var(--panel-hi); border-color: var(--water-bot); }
+  .strip .cell .slot {
+    height: 20px; display: flex; align-items: center; justify-content: center;
+  }
+  .strip .cell canvas { display: block; }
+  .strip .cell b {
+    font-family: var(--mono); font-size: 9px; font-weight: 500;
+    color: var(--text-faint); letter-spacing: 0.05em; white-space: nowrap;
+  }
+  .strip .cell.now b { color: var(--water-top); }
+
+  .tank-row { display: flex; gap: 22px; align-items: flex-start; flex-wrap: wrap; }
+  .tank-shell {
+    background: var(--ink); border: 1px solid var(--rule);
+    border-radius: 8px; padding: 14px; min-width: 220px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .tank-shell canvas { display: block; image-rendering: pixelated; }
+  .tank-caption {
+    font-family: var(--mono); font-size: 9px; color: var(--text-faint);
+    letter-spacing: 0.12em; text-transform: uppercase; margin-top: 10px; text-align: center;
+  }
+  .scope { flex: 1; min-width: 260px; }
+  .scope canvas {
+    display: block; width: 100%; height: 120px; background: var(--ink);
+    border: 1px solid var(--rule); border-radius: 8px;
+  }
+  .scope-legend {
+    display: flex; gap: 18px; margin-top: 10px;
+    font-family: var(--mono); font-size: 10px; color: var(--text-faint);
+  }
+  .scope-legend b { color: var(--text-mute); font-weight: 500; }
+
+  .readout {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+    gap: 1px; background: var(--rule); border: 1px solid var(--rule);
+    border-radius: 8px; overflow: hidden; margin-top: 18px;
+  }
+  .readout div { background: var(--panel); padding: 10px 12px; }
+  .readout dt {
+    font-family: var(--mono); font-size: 9px; letter-spacing: 0.1em;
+    text-transform: uppercase; color: var(--text-faint); margin: 0 0 4px;
+  }
+  .readout dd {
+    margin: 0; font-family: var(--mono); font-size: 15px;
+    font-variant-numeric: tabular-nums; color: var(--text);
+  }
+
+  .ctl { margin-bottom: 15px; }
+  .ctl-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 5px; }
+  .ctl-head label { font-size: 12px; color: var(--text-mute); }
+  .ctl-head output {
+    font-family: var(--mono); font-size: 11px; color: var(--water-top);
+    font-variant-numeric: tabular-nums;
+  }
+  input[type=range] {
+    -webkit-appearance: none; appearance: none; width: 100%; height: 3px;
+    border-radius: 2px; background: var(--panel-hi); outline: none; margin: 0;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none; width: 13px; height: 13px;
+    border-radius: 50%; background: var(--water-top); cursor: grab;
+    border: 2px solid var(--panel); box-shadow: 0 0 0 1px var(--water-bot);
+  }
+  input[type=range]::-moz-range-thumb {
+    width: 13px; height: 13px; border-radius: 50%; background: var(--water-top);
+    cursor: grab; border: 2px solid var(--panel);
+  }
+  input[type=range]:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--foam); outline-offset: 2px; }
+
+  .seg { display: flex; flex-wrap: wrap; gap: 4px; }
+  .seg button {
+    font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em;
+    text-transform: uppercase; padding: 6px 9px; border-radius: 5px; cursor: pointer;
+    background: var(--panel-hi); color: var(--text-mute); border: 1px solid transparent;
+  }
+  .seg button:hover { color: var(--text); }
+  .seg button[aria-pressed=true] { background: var(--water-bot); color: #fff; border-color: var(--water-top); }
+  .seg button:focus-visible { outline: 2px solid var(--foam); outline-offset: 1px; }
+
+  .toggles { display: flex; flex-direction: column; gap: 9px; }
+  .toggles label { display: flex; align-items: center; gap: 9px; font-size: 12px; color: var(--text-mute); cursor: pointer; }
+  .toggles input { accent-color: var(--water-top); width: 14px; height: 14px; }
+
+  .divider { height: 1px; background: var(--rule); margin: 18px 0; }
+  .hint { font-size: 11px; color: var(--text-faint); line-height: 1.5; margin: 10px 0 0; }
+  .hint code { font-family: var(--mono); color: var(--text-mute); }
+
+  .code-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .code-head h2 { margin: 0; }
+  .code-head .spacer { flex: 1; }
+  button.ghost {
+    font-family: var(--mono); font-size: 10px; letter-spacing: 0.08em;
+    text-transform: uppercase; cursor: pointer; background: transparent;
+    color: var(--text-mute); border: 1px solid var(--rule); border-radius: 5px; padding: 6px 10px;
+  }
+  button.ghost:hover { color: var(--text); border-color: var(--water-bot); }
+  pre {
+    margin: 0; padding: 14px; background: var(--ink); border: 1px solid var(--rule);
+    border-radius: 8px; font-family: var(--mono); font-size: 11px; line-height: 1.6;
+    color: #b9d4e2; overflow-x: auto; max-height: 480px;
+  }
+  pre .k { color: #7fb2ff; } pre .n { color: var(--water-top); }
+  pre .c { color: var(--text-faint); } pre .s { color: var(--amber); }
+
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="masthead">
+    <h1>Waterline</h1>
+    <span class="sub">icon bench · glass → gallon jug</span>
+    <span class="spacer"></span>
+    <div class="seg"><button id="btnPlay" aria-pressed="true">running</button></div>
+  </div>
+
+  <div class="cols">
+    <div>
+
+      <div class="card">
+        <h2>True scale · 24pt menu bar</h2>
+        <div class="bars">
+          <div class="bar light">
+            <div class="left"><span class="app">Xcode</span><span class="item">File</span><span class="item">Product</span></div>
+            <canvas class="mb" data-mode="light"></canvas>
+            <span class="clock">Thu 2:41 PM</span>
+          </div>
+          <div class="bar dark">
+            <div class="left"><span class="app">Terminal</span><span class="item">Shell</span><span class="item">View</span></div>
+            <canvas class="mb" data-mode="dark"></canvas>
+            <span class="clock">Thu 2:41 PM</span>
+          </div>
+        </div>
+        <p class="bar-note">If it doesn't read here, it doesn't ship.</p>
+      </div>
+
+      <div class="card">
+        <h2>Every state, at size</h2>
+        <div class="strip" id="strip"></div>
+        <p class="hint">
+          The handoff at 32 glasses is exact: 32 eight-ounce glasses is precisely
+          two gallons, so <code>×31</code> glasses becomes <code>×2</code> jugs with
+          nothing lost and no flicker. Highlighted cell matches your current level.
+        </p>
+      </div>
+
+      <div class="card">
+        <h2>Inspector</h2>
+        <div class="tank-row">
+          <div>
+            <div class="tank-shell"><canvas id="tank"></canvas></div>
+            <div class="tank-caption">10× · nearest-neighbour</div>
+          </div>
+          <div class="scope">
+            <canvas id="scope" width="640" height="240"></canvas>
+            <div class="scope-legend">
+              <span><b>—</b> surface height at centre, over 4s</span>
+              <span><b>· · ·</b> target waterline</span>
+            </div>
+          </div>
+        </div>
+        <dl class="readout">
+          <div><dt>menu bar</dt><dd id="rMB">—</dd></div>
+          <div><dt>reads as</dt><dd id="rUnit">—</dd></div>
+          <div><dt>water</dt><dd id="rWater">—</dd></div>
+          <div><dt>into vessel</dt><dd id="rFill">—</dd></div>
+          <div><dt>item width</dt><dd id="rWidth">—</dd></div>
+          <div><dt>tally</dt><dd id="rState">—</dd></div>
+        </dl>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <h2>Vessel</h2>
+        <div class="seg" id="shapeSeg">
+          <button data-shape="auto" aria-pressed="true">auto</button>
+          <button data-shape="glass">glass</button>
+          <button data-shape="jug">jug</button>
+        </div>
+        <p class="hint">
+          <b>auto</b> follows the ladder — glass below 32 glasses, jug above. Jug
+          always uses the enclosed-handle glyph.
+        </p>
+        <div class="divider"></div>
+        <div class="toggles">
+          <label><input type="checkbox" id="tMult" checked> show ×N multiplier</label>
+          <label><input type="checkbox" id="tMeniscus" checked> meniscus highlight</label>
+          <label><input type="checkbox" id="tGrads"> halfway tick</label>
+          <label><input type="checkbox" id="tMono"> monochrome (template mode)</label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Usage</h2>
+        <div class="ctl">
+          <div class="ctl-head"><label for="sGlasses">glasses consumed</label><output id="oGlasses"></output></div>
+          <input type="range" id="sGlasses" min="0" max="200" step="0.25" value="4.3">
+          <p class="hint" id="waterHint"></p>
+        </div>
+        <p class="hint">
+          Pure usage — no daily quota, no limit. The vessel fills to how far
+          into the <em>current</em> glass or jug you are; the ×N beside it is
+          how many you've already finished. Scrub past 32 to watch the handoff.
+        </p>
+      </div>
+
+      <div class="card">
+        <h2>Surface</h2>
+        <div class="ctl">
+          <div class="ctl-head"><label for="sA1">wave A amplitude</label><output id="oA1"></output></div>
+          <input type="range" id="sA1" min="0" max="2.4" step="0.05" value="0.85">
+        </div>
+        <div class="ctl">
+          <div class="ctl-head"><label for="sK1">wave A wavelength</label><output id="oK1"></output></div>
+          <input type="range" id="sK1" min="0.5" max="4" step="0.05" value="1.35">
+        </div>
+        <div class="ctl">
+          <div class="ctl-head"><label for="sA2">wave B amplitude</label><output id="oA2"></output></div>
+          <input type="range" id="sA2" min="0" max="2.4" step="0.05" value="0.45">
+        </div>
+        <div class="ctl">
+          <div class="ctl-head"><label for="sK2">wave B wavelength</label><output id="oK2"></output></div>
+          <input type="range" id="sK2" min="0.5" max="6" step="0.05" value="2.6">
+        </div>
+        <div class="ctl">
+          <div class="ctl-head"><label for="sSpeed">speed</label><output id="oSpeed"></output></div>
+          <input type="range" id="sSpeed" min="0" max="3" step="0.05" value="0.85">
+        </div>
+        <div class="ctl">
+          <div class="ctl-head"><label for="sTilt">slosh</label><output id="oTilt"></output></div>
+          <input type="range" id="sTilt" min="-1.5" max="1.5" step="0.05" value="0.35">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="code-head">
+      <h2>Swift export</h2><span class="spacer"></span>
+      <button class="ghost" id="btnCopy">copy</button>
+    </div>
+    <pre id="out"></pre>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  // ----- the unit ladder (mirrors water_model.py exactly) ------------------
+  // Exact US customary: 1 fl oz is defined as 29.5735295625 mL, so a 128 oz
+  // gallon is precisely 16 of the 8 oz glasses. Rounding these constants
+  // breaks the 32-glass handoff and the multiplier flickers 1 <-> 2.
+  const FL_OZ = 29.5735295625;
+  const LADDER = [
+    { key: "glass", one: "glass", many: "glasses", ml: 8 * FL_OZ,   promoteAt: 32 },
+    { key: "jug",   one: "jug",   many: "jugs",    ml: 128 * FL_OZ, promoteAt: null },
+  ];
+  const MULT_FLOOR = 2;   // a lone vessel already means one; no "x1"
+
+  // TRUNCATES to one decimal rather than rounding, so the headline can never
+  // read "31 glasses" while the floored multiplier shows x30.
+  function fmtCount(count, u) {
+    const tr = Math.floor(count * 10 + 1e-9) / 10;
+    const n = Number.isInteger(tr) ? String(tr) : tr.toFixed(1);
+    return n + " " + (tr === 1 ? u.one : u.many);
+  }
+
+  // Matches format_volume() in water_model.py exactly.
+  function formatVolume(mlv) {
+    if (mlv < 1) return mlv.toFixed(2) + " mL";
+    if (mlv < 1000) return mlv.toFixed(1) + " mL";
+    if (mlv < 1e6) return (mlv / 1000).toFixed(2) + " L";
+    return (mlv / 1000).toFixed(0) + " L";
+  }
+
+  function waterUnits(mlv) {
+    if (mlv <= 0) return { unit: null, count: 0, text: "empty", tier: -1, frac: 0, mult: null };
+    if (mlv < LADDER[0].ml) {
+      const f = mlv / LADDER[0].ml;
+      return { unit: null, count: f, tier: -1, frac: f, mult: null,
+               text: formatVolume(mlv) };
+    }
+    let chosen = LADDER[LADDER.length - 1], tier = LADDER.length - 1;
+    for (let i = 0; i < LADDER.length; i++) {
+      const u = LADDER[i];
+      if (u.promoteAt !== null && mlv / u.ml >= u.promoteAt) continue;
+      chosen = u; tier = i; break;
+    }
+    const count = mlv / chosen.ml;
+    const whole = Math.floor(count);
+    return { unit: chosen, count, tier, frac: count - whole,
+             text: fmtCount(count, chosen),
+             mult: whole >= MULT_FLOOR ? whole : null };
+  }
+
+  // ----- state -------------------------------------------------------------
+  const S = {
+    shape: "auto", glassesUsed: 4.3,
+    a1: 0.85, k1: 1.35, a2: 0.45, k2: 2.6, speed: 0.85, tilt: 0.35,
+    mult: true, meniscus: true, grads: false, mono: false, running: true,
+  };
+
+  const GLYPH_PT = 18;  // vessel height, points
+  const BOX_PT   = 20;  // glyph box, points
+  const GAP_PT   = 2;   // glyph -> number gap
+  const NUM_PT   = 12;  // multiplier font size, points
+  const MAG      = 10;
+
+  const $ = (id) => document.getElementById(id);
+  // The one source of truth: real mL consumed, nothing derived from a quota.
+  const currentML = () => S.glassesUsed * LADDER[0].ml;
+  const bodyFont = () => getComputedStyle(document.body).fontFamily;
+
+  // ----- vessel geometry ---------------------------------------------------
+  // Normalised into a w x h box, y down. `rule` is the fill rule the caller
+  // must use for clipping, since the jug-with-hole punches a void.
+  function vessel(shape, w, h) {
+    const p = new Path2D();
+
+    if (shape === "glass") {
+      // Tapered tumbler: wide rim, narrower base, softened bottom corners.
+      const rimL = w * 0.19, rimR = w * 0.81;
+      const baseL = w * 0.29, baseR = w * 0.71;
+      const y0 = h * 0.08, y1 = h * 0.95, r = w * 0.07;
+      p.moveTo(rimL, y0);
+      p.lineTo(baseL + r * 0.4, y1 - r);
+      p.quadraticCurveTo(baseL, y1, baseL + r, y1);
+      p.lineTo(baseR - r, y1);
+      p.quadraticCurveTo(baseR, y1, baseR - r * 0.4, y1 - r);
+      p.lineTo(rimR, y0);
+      p.closePath();  // draws the top rim — fill already closed this
+                       // implicitly, but stroke() only follows explicit path
+                       // segments, so without this the rim line was invisible
+      return { path: p, top: y0, bottom: y1, left: baseL, right: baseR, rule: "nonzero" };
+    }
+
+    // 1-gallon jug: cap block on top, sloped shoulder, closed handle loop.
+    // This is the only jug variant — the open-notch alternative was tried
+    // and dropped; the enclosed loop reads better even at 18pt.
+    const capL = w * 0.30, capR = w * 0.53;
+    const capTop = h * 0.04, capBot = h * 0.16;
+    const shBot = h * 0.31;
+    const bodyL = w * 0.17, bodyR = w * 0.84;
+    const yBase = h * 0.95, rb = w * 0.08;
+
+    p.moveTo(capL, capTop);
+    p.lineTo(capR, capTop);
+    p.lineTo(capR, capBot);
+    p.lineTo(w * 0.64, capBot);
+    p.lineTo(bodyR, shBot);
+    p.lineTo(bodyR, yBase - rb);
+    p.quadraticCurveTo(bodyR, yBase, bodyR - rb, yBase);
+    p.lineTo(bodyL + rb, yBase);
+    p.quadraticCurveTo(bodyL, yBase, bodyL, yBase - rb);
+    p.lineTo(bodyL, shBot);
+    p.lineTo(capL, capBot);
+    p.closePath();
+    // handle void — even-odd punches this out of the body. The clip AND the
+    // stroke must both use this rule, or the loop fills in solid.
+    const hL = w * 0.63, hR = w * 0.775, hT = h * 0.38, hB = h * 0.58;
+    p.moveTo(hL, hT); p.lineTo(hL, hB); p.lineTo(hR, hB); p.lineTo(hR, hT);
+    p.closePath();
+    return { path: p, top: capTop, bottom: yBase, left: bodyL, right: bodyR, rule: "evenodd" };
+  }
+
+  function shapeForTier(tier) {
+    if (S.shape !== "auto") return S.shape;
+    return tier >= 1 ? "jug" : "glass";
+  }
+  // (S.shape can only ever be "auto", "glass", or "jug" now — the notch
+  // variant was removed. "jug" always renders with the enclosed handle.)
+
+  // ----- surface -----------------------------------------------------------
+  function surface(xNorm, t, unit) {
+    const ph = t * S.speed * Math.PI * 2;
+    const a = Math.sin(xNorm * Math.PI * 2 / S.k1 + ph);
+    const b = Math.sin(xNorm * Math.PI * 2 / S.k2 - ph * 1.37 + 1.1);
+    const tilt = (xNorm - 0.5) * S.tilt * Math.sin(ph * 0.53);
+    return (a * S.a1 + b * S.a2 + tilt) * unit;
+  }
+
+  function levelColor() {
+    // No quota, so no "danger" state — it's just water.
+    return ["#6aaef8", "#2f7fd4"];
+  }
+
+  // ----- renderer ----------------------------------------------------------
+  // Everything explicit, nothing read from globals except styling toggles, so
+  // the strip can render arbitrary states without stashing and restoring.
+  //   opts: { fill, shape, multText, mode, px }
+  function drawIcon(ctx, opts, t) {
+    const { fill, shape, multText, mode, px } = opts;
+
+    ctx.font = `500 ${NUM_PT * px}px ${bodyFont()}`;
+    const textW = multText ? ctx.measureText(multText).width / px : 0;
+    const totalPt = multText ? BOX_PT + GAP_PT + textW : BOX_PT;
+
+    ctx.canvas.width = Math.ceil(totalPt * px);
+    ctx.canvas.height = Math.ceil(BOX_PT * px);
+    ctx.canvas.style.width = totalPt + "px";
+    ctx.canvas.style.height = BOX_PT + "px";
+    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+
+    const stroke = mode === "light" ? "#1d1d1f" : "#f2f6f9";
+
+    ctx.save();
+    const inset = (BOX_PT - GLYPH_PT) / 2 * px;
+    ctx.translate(inset, inset);
+    const gw = GLYPH_PT * px, gh = GLYPH_PT * px, unit = px * 0.5;
+
+    const V = vessel(shape, gw, gh);
+    const span = V.bottom - V.top;
+    const level = V.bottom - span * fill;
+    const [c0, c1] = S.mono
+      ? (mode === "light" ? ["#3c4650", "#1d232a"] : ["#e9eef2", "#9fb0bd"])
+      : levelColor();
+
+    if (fill > 0.001) {
+      ctx.save();
+      ctx.clip(V.path, V.rule);
+      const g = ctx.createLinearGradient(0, level, 0, V.bottom);
+      g.addColorStop(0, c0); g.addColorStop(1, c1);
+      ctx.fillStyle = g;
+      const steps = Math.max(16, Math.round(gw));
+      ctx.beginPath();
+      ctx.moveTo(-gw, V.bottom + gh);
+      ctx.lineTo(-gw, level + surface(-0.2, t, unit));
+      for (let i = 0; i <= steps; i++) {
+        const xn = i / steps;
+        ctx.lineTo(V.left + (V.right - V.left) * xn, level + surface(xn, t, unit));
+      }
+      ctx.lineTo(gw * 2, level + surface(1.2, t, unit));
+      ctx.lineTo(gw * 2, V.bottom + gh);
+      ctx.closePath();
+      ctx.fill();
+
+      if (S.meniscus) {
+        ctx.strokeStyle = S.mono
+          ? (mode === "light" ? "rgba(255,255,255,0.5)" : "rgba(0,0,0,0.3)")
+          : "rgba(207,230,255,0.95)";
+        ctx.lineWidth = Math.max(1, px * 0.55);
+        ctx.beginPath();
+        for (let i = 0; i <= steps; i++) {
+          const xn = i / steps;
+          const x = V.left + (V.right - V.left) * xn;
+          const y = level + surface(xn, t, unit);
+          i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    if (S.grads) {
+      ctx.save();
+      ctx.clip(V.path, V.rule);
+      ctx.strokeStyle = mode === "light" ? "rgba(20,30,40,0.30)" : "rgba(235,245,250,0.32)";
+      ctx.lineWidth = Math.max(1, px * 0.4);
+      const y = V.bottom - span * 0.5;
+      ctx.beginPath();
+      ctx.moveTo(V.right - gw * 0.18, y);
+      ctx.lineTo(V.right - px * 0.6, y);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = Math.max(1, px * 1.0);
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.stroke(V.path);
+    ctx.restore();
+
+    if (multText) {
+      ctx.fillStyle = stroke;
+      ctx.font = `500 ${NUM_PT * px}px ${bodyFont()}`;
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "left";
+      ctx.fillText(multText, (BOX_PT + GAP_PT) * px, (BOX_PT * px) / 2 + px * 0.4);
+    }
+    return totalPt;
+  }
+
+  // Build the option bag for a given volume.
+  // The vessel is a tally, not a gauge: fill = how far into the CURRENT
+  // glass or jug, straight from the ladder. Below one glass (tier -1) the
+  // fraction of a glass IS the fraction shown, same number either way.
+  function optsFor(mlv, mode, px) {
+    const r = waterUnits(mlv);
+    return {
+      fill: r.tier === -1 ? r.frac : r.frac,
+      shape: shapeForTier(r.tier),
+      multText: (S.mult && r.mult !== null) ? "\u00d7" + r.mult : "",
+      mode, px,
+      reading: r,
+    };
+  }
+
+  // ----- canvases ----------------------------------------------------------
+  const DPR = Math.max(2, window.devicePixelRatio || 1);
+  const mbCanvases = [...document.querySelectorAll("canvas.mb")]
+    .map((c) => ({ ctx: c.getContext("2d"), mode: c.dataset.mode }));
+  const tctx = $("tank").getContext("2d");
+  const scope = $("scope"), sctx = scope.getContext("2d");
+
+  const G = LADDER[0].ml, J = LADDER[1].ml;
+  const STRIP = [
+    ["empty",      0],
+    ["part glass", 0.45 * G],
+    ["1 glass",    1.1 * G],
+    ["×2",         2.3 * G],
+    ["×8",         8.5 * G],
+    ["×16",        16.2 * G],
+    ["×31",        31.6 * G],
+    ["×2 jug",     2.0 * J],
+    ["×8 jug",     8.4 * J],
+    ["×99 jug",    99.3 * J],
+    ["×993 jug",   993.2 * J],
+  ];
+  const stripCells = STRIP.map(([label]) => {
+    const cell = document.createElement("div");
+    cell.className = "cell";
+    const slot = document.createElement("div");
+    slot.className = "slot";
+    const cv = document.createElement("canvas");
+    const b = document.createElement("b");
+    b.textContent = label;
+    slot.append(cv);
+    cell.append(slot, b);
+    $("strip").append(cell);
+    return { cell, ctx: cv.getContext("2d") };
+  });
+
+  function drawStrip(t) {
+    const live = waterUnits(currentML());
+    STRIP.forEach(([, cellMl], i) => {
+      const o = optsFor(cellMl, "dark", DPR);
+      drawIcon(stripCells[i].ctx, o, t);
+      stripCells[i].cell.classList.toggle("now",
+        o.reading.tier === live.tier && o.reading.mult === live.mult);
+    });
+  }
+
+  function drawScope(t) {
+    const W = scope.width, H = scope.height, mid = H / 2, unit = 18;
+    sctx.clearRect(0, 0, W, H);
+    sctx.strokeStyle = "rgba(255,255,255,0.05)"; sctx.lineWidth = 1;
+    for (let i = 1; i < 8; i++) {
+      const x = (W / 8) * i;
+      sctx.beginPath(); sctx.moveTo(x, 0); sctx.lineTo(x, H); sctx.stroke();
+    }
+    sctx.setLineDash([4, 5]);
+    sctx.strokeStyle = "rgba(127,157,178,0.6)";
+    sctx.beginPath(); sctx.moveTo(0, mid); sctx.lineTo(W, mid); sctx.stroke();
+    sctx.setLineDash([]);
+    sctx.strokeStyle = S.mono ? "#cfdde6" : levelColor()[0];
+    sctx.lineWidth = 2;
+    sctx.beginPath();
+    for (let i = 0; i <= W; i++) {
+      const tt = t - 4 + (i / W) * 4;
+      const y = mid + surface(0.5, tt, unit);
+      i ? sctx.lineTo(i, y) : sctx.moveTo(i, y);
+    }
+    sctx.stroke();
+    sctx.fillStyle = "rgba(207,230,255,0.9)";
+    sctx.fillRect(W - 2, 0, 2, H);
+  }
+
+  // ----- readout -----------------------------------------------------------
+  function updateReadout(widthPt) {
+    const v = currentML(), r = waterUnits(v);
+    const shape = shapeForTier(r.tier);
+    const mt = (S.mult && r.mult !== null) ? " \u00d7" + r.mult : "";
+    $("rMB").textContent = (shape === "glass" ? "glass" : "jug") + mt;
+    $("rUnit").textContent = r.text;
+    $("rWater").textContent = formatVolume(v);
+    $("rFill").textContent = ((r.tier === -1 ? r.frac : r.frac) * 100).toFixed(1)
+      + "% into " + (shape === "glass" ? "this glass" : "this jug");
+    $("rWidth").textContent = widthPt.toFixed(1) + " pt";
+    $("rState").textContent = r.mult === null ? "no ×N yet" : "×" + r.mult + " done";
+    $("rState").style.color = "var(--water-top)";
+    $("waterHint").textContent = `${r.text} · ${shape}`
+      + (r.mult === null ? " · bare vessel, no multiplier" : ` · ×${r.mult}`);
+  }
+
+  // ----- swift export ------------------------------------------------------
+  function swift() {
+    const [c0, c1] = levelColor();
+    return `<span class="c">// Waterline — generated by studio/icon-studio.html
+// Paste into MenuBar/WaveTuning.swift. Tuned against an 18pt render.</span>
+
+<span class="k">import</span> AppKit
+
+<span class="k">struct</span> WaterUnit {
+    <span class="k">let</span> key: String, singular: String, plural: String
+    <span class="k">let</span> millilitres: Double
+    <span class="k">let</span> promoteAt: Int?     <span class="c">// count of THIS unit that hands off upward</span>
+}
+
+<span class="k">enum</span> VesselShape { <span class="k">case</span> auto, glass, jug }  <span class="c">// jug is always the enclosed-handle glyph</span>
+
+<span class="k">enum</span> WaveTuning {
+    <span class="c">// The ladder. Exact US customary: 1 fl oz is DEFINED as 29.5735295625 mL,
+    // so a 128 oz gallon is precisely 16 of the 8 oz glasses and the 32-glass
+    // handoff opens the jug tier on exactly x2. Round these and it flickers.</span>
+    <span class="k">static let</span> flOzML: Double = <span class="n">29.5735295625</span>
+    <span class="k">static let</span> ladder: [WaterUnit] = [
+        .init(key: <span class="s">"glass"</span>, singular: <span class="s">"glass"</span>, plural: <span class="s">"glasses"</span>,
+              millilitres: <span class="n">8</span> * flOzML,   promoteAt: <span class="n">32</span>),
+        .init(key: <span class="s">"jug"</span>,   singular: <span class="s">"jug"</span>,   plural: <span class="s">"jugs"</span>,
+              millilitres: <span class="n">128</span> * flOzML, promoteAt: <span class="k">nil</span>),
+    ]
+    <span class="c">// Below this the bare vessel says it all — never render "x1".</span>
+    <span class="k">static let</span> multiplierFloor = <span class="n">2</span>
+
+    <span class="c">// geometry, in points</span>
+    <span class="k">static let</span> glyphPoints: CGFloat = <span class="n">${GLYPH_PT}</span>
+    <span class="k">static let</span> boxPoints:   CGFloat = <span class="n">${BOX_PT}</span>
+    <span class="k">static let</span> gapPoints:   CGFloat = <span class="n">${GAP_PT}</span>
+    <span class="k">static let</span> numberSize:  CGFloat = <span class="n">${NUM_PT}</span>
+    <span class="k">static let</span> vessel: VesselShape = .<span class="n">${S.shape}</span>
+
+    <span class="c">// surface: two summed sines + a slosh term</span>
+    <span class="k">static let</span> ampA:     CGFloat = <span class="n">${S.a1.toFixed(2)}</span>
+    <span class="k">static let</span> waveLenA: CGFloat = <span class="n">${S.k1.toFixed(2)}</span>
+    <span class="k">static let</span> ampB:     CGFloat = <span class="n">${S.a2.toFixed(2)}</span>
+    <span class="k">static let</span> waveLenB: CGFloat = <span class="n">${S.k2.toFixed(2)}</span>
+    <span class="k">static let</span> speed:    CGFloat = <span class="n">${S.speed.toFixed(2)}</span>  <span class="c">// cycles/sec</span>
+    <span class="k">static let</span> slosh:    CGFloat = <span class="n">${S.tilt.toFixed(2)}</span>
+    <span class="k">static let</span> unitPerPoint: CGFloat = <span class="n">0.5</span>
+
+    <span class="c">// No daily quota, no thresholds. "fill" is WaterUnit.fraction — how far
+    // into the CURRENT glass or jug — computed straight from real token usage.</span>
+
+    <span class="k">static let</span> showsMultiplier = <span class="n">${S.mult}</span>
+    <span class="k">static let</span> meniscus        = <span class="n">${S.meniscus}</span>
+    <span class="k">static let</span> halfwayTick     = <span class="n">${S.grads}</span>
+    <span class="k">static let</span> monochrome      = <span class="n">${S.mono}</span>
+
+    <span class="k">static let</span> waterTop = NSColor(hex: <span class="s">"${c0}"</span>)
+    <span class="k">static let</span> waterBot = NSColor(hex: <span class="s">"${c1}"</span>)
+}
+
+<span class="c">/// Height offset of the waterline at normalised x. This is the animation.</span>
+<span class="k">func</span> surfaceOffset(xNorm: CGFloat, t: TimeInterval, unit: CGFloat) -> CGFloat {
+    <span class="k">let</span> ph = CGFloat(t) * WaveTuning.speed * 2 * .pi
+    <span class="k">let</span> a = sin(xNorm * 2 * .pi / WaveTuning.waveLenA + ph)
+    <span class="k">let</span> b = sin(xNorm * 2 * .pi / WaveTuning.waveLenB - ph * <span class="n">1.37</span> + <span class="n">1.1</span>)
+    <span class="k">let</span> tilt = (xNorm - <span class="n">0.5</span>) * WaveTuning.slosh * sin(ph * <span class="n">0.53</span>)
+    <span class="k">return</span> (a * WaveTuning.ampA + b * WaveTuning.ampB + tilt) * unit
+}
+
+<span class="c">/// The status item is NOT a fixed square — width grows with the digits. Set
+/// statusItem.length whenever the multiplier changes, or the glyph gets
+/// clipped the first time the count reaches three figures.</span>
+<span class="k">func</span> statusItemWidth(multiplier text: String) -> CGFloat {
+    <span class="k">if</span> text.isEmpty { <span class="k">return</span> WaveTuning.boxPoints }
+    <span class="k">let</span> attrs = [NSAttributedString.Key.font:
+                 NSFont.systemFont(ofSize: WaveTuning.numberSize, weight: .medium)]
+    <span class="k">let</span> w = (text <span class="k">as</span> NSString).size(withAttributes: attrs).width
+    <span class="k">return</span> WaveTuning.boxPoints + WaveTuning.gapPoints + ceil(w)
+}`;
+  }
+
+  // ----- wiring ------------------------------------------------------------
+  const sliders = [
+    ["sGlasses", "oGlasses", (v) => S.glassesUsed = v,
+      (v) => v.toFixed(2) + " glasses"],
+    ["sA1", "oA1", (v) => S.a1 = v, (v) => v.toFixed(2) + " u"],
+    ["sK1", "oK1", (v) => S.k1 = v, (v) => v.toFixed(2) + " w"],
+    ["sA2", "oA2", (v) => S.a2 = v, (v) => v.toFixed(2) + " u"],
+    ["sK2", "oK2", (v) => S.k2 = v, (v) => v.toFixed(2) + " w"],
+    ["sSpeed", "oSpeed", (v) => S.speed = v, (v) => v.toFixed(2) + " Hz"],
+    ["sTilt", "oTilt", (v) => S.tilt = v, (v) => v.toFixed(2)],
+  ];
+  for (const [sid, oid, set, fmt] of sliders) {
+    const el = $(sid), out = $(oid);
+    const sync = () => { const v = parseFloat(el.value); set(v); out.textContent = fmt(v); refreshCode(); };
+    el.addEventListener("input", sync); sync();
+  }
+  for (const [id, key] of [["tMult", "mult"], ["tMeniscus", "meniscus"],
+                           ["tGrads", "grads"], ["tMono", "mono"]]) {
+    const el = $(id); S[key] = el.checked;
+    el.addEventListener("change", () => { S[key] = el.checked; refreshCode(); });
+  }
+  $("shapeSeg").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-shape]");
+    if (!b) return;
+    S.shape = b.dataset.shape;
+    for (const btn of $("shapeSeg").querySelectorAll("button"))
+      btn.setAttribute("aria-pressed", String(btn === b));
+    refreshCode();
+  });
+  $("btnPlay").addEventListener("click", () => {
+    S.running = !S.running;
+    $("btnPlay").setAttribute("aria-pressed", String(S.running));
+    $("btnPlay").textContent = S.running ? "running" : "paused";
+  });
+  $("btnCopy").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText($("out").textContent); $("btnCopy").textContent = "copied"; }
+    catch { $("btnCopy").textContent = "select + ⌘C"; }
+    setTimeout(() => { $("btnCopy").textContent = "copy"; }, 1400);
+  });
+  function refreshCode() { $("out").innerHTML = swift(); }
+  refreshCode();
+
+  // ----- loop --------------------------------------------------------------
+  let t = 0, last = performance.now(), stripTick = 0;
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (S.running && !reduce) t += dt;
+
+    const v = currentML();
+    let widthPt = BOX_PT;
+    for (const m of mbCanvases) widthPt = drawIcon(m.ctx, optsFor(v, m.mode, DPR), t);
+    drawIcon(tctx, optsFor(v, "dark", MAG), t);
+    drawScope(t);
+    updateReadout(widthPt);
+    if (now - stripTick > 140) { drawStrip(t); stripTick = now; }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

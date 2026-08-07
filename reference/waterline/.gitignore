@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+fixtures/synthetic/
+.DS_Store
+build/
+*.xcuserstate
+xcuserdata/

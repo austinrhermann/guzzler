@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+fixtures/synthetic/
+.DS_Store
+build/
+*.xcuserstate
+xcuserdata/
+
+# Swift Package Manager
+.build/
+.swiftpm/
+dist/
