@@ -34,9 +34,18 @@ struct PopoverView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(settings.usageRange.label)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            Picker("", selection: $settings.usageRange) {
+                ForEach(UsageRange.allCases, id: \.self) { range in
+                    Text(range.label).tag(range)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .controlSize(.small)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .help("Milestone notifications always track lifetime usage, regardless of this setting.")
+            .padding(.bottom, 2)
+
             Text(engine.reading.text)
                 .font(.system(size: 20, weight: .semibold))
             Text(formatVolume(engine.totalWaterML))

@@ -1,9 +1,10 @@
 import AppKit
 import SwiftUI
 
-/// Preset picker, usage window, launch at login, refresh interval, custom
-/// log paths. Settings changes are picked up reactively by `UsageEngine`
-/// — this view only ever writes to `AppSettings`.
+/// Preset picker, launch at login, refresh interval, custom log paths.
+/// (The usage window lives in the popover's dropdown now, not here.)
+/// Settings changes are picked up reactively by `UsageEngine` — this view
+/// only ever writes to `AppSettings`.
 struct SettingsView: View {
     @ObservedObject var settings: AppSettings
 
@@ -18,17 +19,6 @@ struct SettingsView: View {
                     }
                 }
                 Text(Presets.all[settings.presetKey]?.note ?? "")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-            Section("Count usage over") {
-                Picker("Window", selection: $settings.usageRange) {
-                    ForEach(UsageRange.allCases, id: \.self) { range in
-                        Text(range.label).tag(range)
-                    }
-                }
-                Text("Milestone notifications always track lifetime usage, regardless of this setting.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

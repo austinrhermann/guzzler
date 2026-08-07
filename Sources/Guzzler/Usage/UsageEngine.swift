@@ -11,6 +11,12 @@ import Foundation
 /// regardless of that setting — `MilestoneNotifier` uses this one, since a
 /// "finished a glass" achievement shouldn't un-fire just because a rolling
 /// window slid past it.
+///
+/// All file I/O (the ledger update, and the full scan a windowed range
+/// needs) runs on a detached background task — never on the main actor.
+/// A real user's `~/.claude/projects` can be hundreds of MB; doing that
+/// work synchronously on the main thread is what was causing the UI to
+/// freeze/beachball on every click and settings change.
 @MainActor
 final class UsageEngine: ObservableObject {
     @Published private(set) var ledger: LifetimeLedger = .empty()
@@ -20,11 +26,17 @@ final class UsageEngine: ObservableObject {
     @Published private(set) var breakdownByModel: [String: WaterModel.Breakdown] = [:]
     @Published private(set) var lastUpdated: Date?
     @Published private(set) var lastError: String?
+    @Published private(set) var isRefreshing = false
 
     private let settings: AppSettings
     private var watcher: FSEventsWatcher?
     private var fallbackTimer: Timer?
     private var cancellables: Set<AnyCancellable> = []
+    private var refreshTask: Task<Void, Never>?
+    /// Set while a refresh is in flight — if settings change again before
+    /// it finishes, we run one more pass afterward instead of piling up
+    /// concurrent scans over the same log tree.
+    private var refreshPending = false
 
     /// The token counts backing the currently-displayed range (lifetime or
     /// windowed) — not necessarily the same as the ledger's lifetime totals.
@@ -48,30 +60,69 @@ final class UsageEngine: ObservableObject {
         observeSettings()
     }
 
-    /// Updates the lifetime ledger, then recomputes whatever range is
-    /// currently selected. The ledger update is cheap when nothing changed
-    /// (one `stat()` per unchanged file); a non-lifetime range additionally
-    /// does a full transcript scan filtered to the lookback window — see
-    /// `UsageStore`'s sparkline for the same trade-off and why it's fine at
-    /// today's scale.
+    /// Kicks off a refresh in the background; returns immediately. Safe to
+    /// call from a click handler — never blocks the caller.
     func refresh() {
-        let roots = TranscriptScanner.logRoots(extraRoots: settings.customLogRoots)
-        do {
-            ledger = try LifetimeLedgerUpdater.updateLedger(forRoots: roots, ledgerPath: LedgerStore.resolvedPath())
-            if let lookback = settings.usageRange.lookback {
-                currentTokensByModel = Self.windowedTokens(roots: roots, since: Date().addingTimeInterval(-lookback))
-            } else {
-                currentTokensByModel = ledger.tokensByModel
+        guard refreshTask == nil else {
+            refreshPending = true
+            return
+        }
+        isRefreshing = true
+        refreshTask = Task { [weak self] in
+            await self?.performRefresh()
+            guard let self else { return }
+            self.refreshTask = nil
+            self.isRefreshing = false
+            if self.refreshPending {
+                self.refreshPending = false
+                self.refresh()
             }
+        }
+    }
+
+    private func performRefresh() async {
+        let roots = TranscriptScanner.logRoots(extraRoots: settings.customLogRoots)
+        let range = settings.usageRange
+        let ledgerPath = LedgerStore.resolvedPath()
+
+        let result = await Task.detached(priority: .utility) {
+            Self.computeSnapshot(roots: roots, range: range, ledgerPath: ledgerPath)
+        }.value
+
+        switch result {
+        case let .success((newLedger, tokensByModel)):
+            ledger = newLedger
+            currentTokensByModel = tokensByModel
             recompute()
             lastUpdated = Date()
             lastError = nil
-        } catch {
+        case let .failure(error):
             lastError = "\(error)"
         }
     }
 
-    private static func windowedTokens(roots: [URL], since cutoff: Date) -> [String: TokenCounts] {
+    /// Everything here is safe to run off the main actor: pure file I/O and
+    /// value types, no AppKit/UI touched.
+    nonisolated private static func computeSnapshot(
+        roots: [URL],
+        range: UsageRange,
+        ledgerPath: URL
+    ) -> Result<(LifetimeLedger, [String: TokenCounts]), Error> {
+        do {
+            let ledger = try LifetimeLedgerUpdater.updateLedger(forRoots: roots, ledgerPath: ledgerPath)
+            let tokensByModel: [String: TokenCounts]
+            if let lookback = range.lookback {
+                tokensByModel = windowedTokens(roots: roots, since: Date().addingTimeInterval(-lookback))
+            } else {
+                tokensByModel = ledger.tokensByModel
+            }
+            return .success((ledger, tokensByModel))
+        } catch {
+            return .failure(error)
+        }
+    }
+
+    nonisolated private static func windowedTokens(roots: [URL], since cutoff: Date) -> [String: TokenCounts] {
         var byModel: [String: TokenCounts] = [:]
         for event in TranscriptScanner.iterEvents(roots: roots) where event.ts >= cutoff {
             byModel[event.modelClass, default: TokenCounts()] += event.counts
@@ -106,6 +157,7 @@ final class UsageEngine: ObservableObject {
         refresh()
     }
 
+    /// Cheap, pure — safe to call on the main actor directly (no I/O).
     private func recompute() {
         let preset = settings.preset
 
