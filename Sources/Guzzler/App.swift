@@ -21,8 +21,9 @@ struct GuzzlerApp {
 
         let settings = AppSettings()
         let engine = UsageEngine(settings: settings)
+        let notifier = MilestoneNotifier(engine: engine)
         let controller = StatusItemController(engine: engine, settings: settings)
-        withExtendedLifetime(controller) {
+        withExtendedLifetime((controller, notifier, engine, settings)) {
             app.run()
         }
     }
