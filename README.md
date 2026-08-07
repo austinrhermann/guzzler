@@ -1,7 +1,8 @@
-# Guzzler
+# Guzzler <img width="90" height="46" alt="Screenshot 2026-08-07 at 4 00 05 PM" src="https://github.com/user-attachments/assets/7ed45785-9906-4472-8019-e2ed6fb0785c" />
+
 
 A macOS menu bar app that shows your Claude Code token usage as **water
-consumed**
+consumed** It took 5.6 gallons to build this.
 
 The validated Python
 math model and JSONL/ledger logic this app ports live untouched under
