@@ -17,6 +17,16 @@ final class UsageEngine: ObservableObject {
     private var watcher: FSEventsWatcher?
     private var fallbackTimer: Timer?
 
+    /// Token counts summed across all model classes.
+    var totalTokenCounts: TokenCounts {
+        ledger.tokensByModel.values.reduce(TokenCounts()) { $0 + $1 }
+    }
+
+    /// IT energy summed across all model classes.
+    var energyWhTotal: Double {
+        breakdownByModel.values.reduce(0) { $0 + $1.energyWhIT }
+    }
+
     init(settings: AppSettings) {
         self.settings = settings
         refresh()
