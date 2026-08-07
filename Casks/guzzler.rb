@@ -1,23 +1,6 @@
-# Homebrew Cask — scaffolded, not yet functional.
-#
-# A cask needs a real hosted release artifact (url + sha256) to install
-# anything. This repo has no tagged GitHub release yet, so the fields below
-# are placeholders, not real values — `brew install --cask` against this
-# file will fail until you:
-#
-#   1. Build a release archive:   ./scripts/build-app.sh release
-#      then zip dist/Guzzler.app -> Guzzler-<version>.zip
-#   2. Publish it as a GitHub release asset (or any stable HTTPS URL).
-#   3. Fill in `version`, `sha256` (from `shasum -a 256 Guzzler-<version>.zip`),
-#      and `url` below with the real values.
-#   4. Either submit this to homebrew/cask, or `brew install --cask ./Casks/guzzler.rb`
-#      locally, or host it in your own tap (`brew tap <you>/guzzler`).
-#
-# Until then, use `./scripts/build-app.sh` directly — see the README.
-
 cask "guzzler" do
-  version "0.1.0" # PLACEHOLDER — bump to match the tagged release
-  sha256 "0000000000000000000000000000000000000000000000000000000000000000" # PLACEHOLDER
+  version "0.1.0"
+  sha256 "eeebcfe06019ddffe8f345536328d8f83a2df3eae99cce986b748bba317e04c0"
 
   url "https://github.com/austinrhermann/guzzler/releases/download/v#{version}/Guzzler-#{version}.zip"
   name "Guzzler"
@@ -27,6 +10,14 @@ cask "guzzler" do
   depends_on macos: ">= :ventura" # macOS 13, matching Package.swift's platforms
 
   app "Guzzler.app"
+
+  # Not signed/notarized — Gatekeeper will block a plain launch. Users need
+  # to right-click -> Open once, or `xattr -d com.apple.quarantine`.
+  caveats <<~EOS
+    Guzzler isn't signed or notarized. The first launch, right-click
+    Guzzler.app in Applications and choose Open, then confirm the
+    Gatekeeper prompt.
+  EOS
 
   zap trash: [
     "~/Library/Application Support/Guzzler",

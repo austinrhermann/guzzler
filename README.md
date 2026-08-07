@@ -43,6 +43,24 @@ sponsored by Anthropic. Claude is a trademark of Anthropic PBC.
 Full derivation, sources, and the preset comparison table:
 [`docs/WATER_MATH.md`](reference/waterline/docs/WATER_MATH.md).
 
+## Install
+
+Download the latest `Guzzler-<version>.zip` from
+[Releases](https://github.com/austinrhermann/guzzler/releases), unzip, and
+move `Guzzler.app` to `/Applications`. It isn't signed or notarized, so on
+first launch **right-click → Open** and confirm the Gatekeeper prompt (a
+plain double-click will refuse to open it).
+
+Or via Homebrew — this repo doesn't follow the `homebrew-<name>` naming
+convention `brew tap user/repo` expects, so tap it by explicit URL first:
+
+```bash
+brew tap austinrhermann/guzzler https://github.com/austinrhermann/guzzler
+brew install --cask guzzler
+```
+
+Or build it yourself — see below.
+
 ## Build
 
 Requires the Swift toolchain (Xcode or Command Line Tools) and macOS 13+.
@@ -74,10 +92,8 @@ launch-at-login, and notifications all require running as a real signed
 `.app` bundle (`SMAppService`/`UserNotifications` don't work from a bare
 `swift run` binary) — use `./scripts/build-app.sh`.
 
-Homebrew distribution (`Casks/guzzler.rb`) is scaffolded but not
-functional yet — it needs a real hosted release (a tagged GitHub release
-with a `.zip`/`.dmg` artifact and its sha256) before `brew install` can
-actually fetch anything.
+`Casks/guzzler.rb` points at this repo's own GitHub releases — see
+Install above.
 
 ## Credits
 
