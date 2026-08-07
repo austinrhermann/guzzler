@@ -1,10 +1,9 @@
 # Guzzler
 
 A macOS menu bar app that shows your Claude Code token usage as **water
-consumed**, with the icon filling up like a graduated cylinder over the
-course of the day.
+consumed**
 
-Formerly an internal prototype called "Waterline" — the validated Python
+The validated Python
 math model and JSONL/ledger logic this app ports live untouched under
 [`reference/waterline/`](reference/waterline/), including the full
 derivation and sources in
