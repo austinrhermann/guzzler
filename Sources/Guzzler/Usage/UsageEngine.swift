@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 
 /// Single source of truth for live usage stats, consumed by both the menu
@@ -16,6 +17,7 @@ final class UsageEngine: ObservableObject {
     private let settings: AppSettings
     private var watcher: FSEventsWatcher?
     private var fallbackTimer: Timer?
+    private var cancellables: Set<AnyCancellable> = []
 
     /// Token counts summed across all model classes.
     var totalTokenCounts: TokenCounts {
@@ -32,6 +34,7 @@ final class UsageEngine: ObservableObject {
         refresh()
         startWatching()
         startFallbackTimer()
+        observeSettings()
     }
 
     /// A full ledger update against the current log roots. Cheap when
@@ -48,9 +51,22 @@ final class UsageEngine: ObservableObject {
         }
     }
 
-    /// Call when settings that affect the watched paths or the fallback
-    /// interval change (custom log paths, refresh interval).
-    func watchedRootsOrIntervalChanged() {
+    /// Reactively wires settings changes to the right response: a preset
+    /// change only needs a cheap recompute (no I/O); a change to the
+    /// watched paths or refresh interval needs the watcher/timer restarted.
+    private func observeSettings() {
+        settings.$presetKey
+            .dropFirst() // skip the value already reflected by init's refresh()
+            .sink { [weak self] _ in self?.recomputeWater() }
+            .store(in: &cancellables)
+
+        Publishers.CombineLatest(settings.$customLogPaths, settings.$refreshIntervalSeconds)
+            .dropFirst()
+            .sink { [weak self] _, _ in self?.watchedRootsOrIntervalChanged() }
+            .store(in: &cancellables)
+    }
+
+    private func watchedRootsOrIntervalChanged() {
         watcher?.stop()
         startWatching()
         startFallbackTimer()
