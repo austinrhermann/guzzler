@@ -1,10 +1,9 @@
 import AppKit
 import SwiftUI
 
-/// Preset picker, vessel shape, monochrome toggle, launch at login,
-/// refresh interval, custom log paths. Settings changes are picked up
-/// reactively by `UsageEngine` — this view only ever writes to
-/// `AppSettings`.
+/// Preset picker, usage window, launch at login, refresh interval, custom
+/// log paths. Settings changes are picked up reactively by `UsageEngine`
+/// — this view only ever writes to `AppSettings`.
 struct SettingsView: View {
     @ObservedObject var settings: AppSettings
 
@@ -23,14 +22,15 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
-            Section("Menu bar") {
-                Picker("Vessel", selection: $settings.vesselShape) {
-                    Text("Auto").tag(VesselShape.auto)
-                    Text("Glass").tag(VesselShape.glass)
-                    Text("Jug").tag(VesselShape.jug)
+            Section("Count usage over") {
+                Picker("Window", selection: $settings.usageRange) {
+                    ForEach(UsageRange.allCases, id: \.self) { range in
+                        Text(range.label).tag(range)
+                    }
                 }
-                .pickerStyle(.segmented)
-                Toggle("Monochrome icon", isOn: $settings.monochrome)
+                Text("Milestone notifications always track lifetime usage, regardless of this setting.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             Section("Behavior") {

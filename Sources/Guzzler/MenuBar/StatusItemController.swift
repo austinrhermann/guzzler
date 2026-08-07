@@ -49,7 +49,6 @@ final class StatusItemController: NSObject {
 
         updateIcon(animate: false)
         observeEngine()
-        observeSettings()
         observeWorkspace()
     }
 
@@ -82,18 +81,10 @@ final class StatusItemController: NSObject {
             .store(in: &cancellables)
     }
 
-    private func observeSettings() {
-        Publishers.CombineLatest(settings.$vesselShape, settings.$monochrome)
-            .sink { [weak self] _, _ in self?.updateIcon(animate: false) }
-            .store(in: &cancellables)
-    }
-
     private func updateIcon(reading: UnitReading? = nil, animate: Bool) {
         let current = reading ?? engine.reading
         let multiplierText = current.menuBarText()
         statusItem.length = statusItemWidth(multiplierText: multiplierText)
-        iconView.shapePreference = settings.vesselShape
-        iconView.monochrome = settings.monochrome
         iconView.update(fraction: CGFloat(current.fraction), tier: current.tier, multiplierText: multiplierText, animate: animate)
     }
 

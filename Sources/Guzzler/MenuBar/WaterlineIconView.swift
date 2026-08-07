@@ -16,8 +16,6 @@ final class WaterlineIconView: NSView {
     private(set) var tier: Int = -1
     private(set) var multiplierText: String = ""
 
-    var shapePreference: VesselShape = .auto { didSet { needsDisplay = true } }
-    var monochrome: Bool = false { didSet { needsDisplay = true } }
     var meniscusEnabled: Bool = WaveTuning.meniscus { didSet { needsDisplay = true } }
     var showsMultiplier: Bool = WaveTuning.showsMultiplier { didSet { needsDisplay = true } }
 
@@ -116,13 +114,13 @@ final class WaterlineIconView: NSView {
 
         let inset = (WaveTuning.boxPoints - WaveTuning.glyphPoints) / 2
         let glyphSize = NSSize(width: WaveTuning.glyphPoints, height: WaveTuning.glyphPoints)
-        let concreteShape = shapeForTier(tier, preference: shapePreference)
+        let concreteShape = shapeForTier(tier)
         let vessel = VesselPath.build(shape: concreteShape, size: glyphSize)
         vessel.path.windingRule = vessel.rule
 
         let t: TimeInterval = animationTimer != nil ? Date().timeIntervalSince(phaseStart) : 0
-        let topColor = monochrome ? WaveTuning.monochromeTop : WaveTuning.waterTop
-        let botColor = monochrome ? WaveTuning.monochromeBot : WaveTuning.waterBot
+        let topColor = WaveTuning.waterTop
+        let botColor = WaveTuning.waterBot
 
         context.saveGraphicsState()
         let translate = NSAffineTransform()
@@ -154,14 +152,14 @@ final class WaterlineIconView: NSView {
         NSGradient(starting: topColor, ending: botColor)?.draw(in: wavePath, angle: -90)
 
         if let meniscusPath {
-            NSColor.white.withAlphaComponent(monochrome ? 0.55 : 0.45).setStroke()
+            NSColor.white.withAlphaComponent(0.45).setStroke()
             meniscusPath.lineWidth = 0.6
             meniscusPath.stroke()
         }
 
         context.restoreGraphicsState() // drop the vessel clip, keep the translate
 
-        (monochrome ? NSColor.labelColor : botColor).withAlphaComponent(0.9).setStroke()
+        botColor.withAlphaComponent(0.9).setStroke()
         vessel.path.lineWidth = 1.1
         vessel.path.stroke()
 

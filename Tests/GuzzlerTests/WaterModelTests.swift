@@ -63,8 +63,8 @@ struct WaterModelTests {
     @Test("ladder boundary cases", arguments: [
         (1.0, "1 glass", ""),
         (31.999, "31.9 glasses", "\u{00d7}31"),
-        (32.0, "2 jugs", "\u{00d7}2"),
-        (993.2, "993.2 jugs", "\u{00d7}993"),
+        (32.0, "2 gallon jugs", "\u{00d7}2"),
+        (993.2, "993.2 gallon jugs", "\u{00d7}993"),
     ])
     func ladderBoundaries(_ testCase: (multipleOf: Double, text: String, menuBar: String)) {
         let (multiple, expectedText, expectedMenuBar) = testCase

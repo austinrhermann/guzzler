@@ -7,8 +7,7 @@ import ServiceManagement
 final class AppSettings: ObservableObject {
     private enum Keys {
         static let presetKey = "presetKey"
-        static let vesselShape = "vesselShape"
-        static let monochrome = "monochrome"
+        static let usageRange = "usageRange"
         static let launchAtLogin = "launchAtLogin"
         static let refreshInterval = "refreshIntervalSeconds"
         static let customLogPaths = "customLogPaths"
@@ -19,11 +18,10 @@ final class AppSettings: ObservableObject {
     @Published var presetKey: String {
         didSet { defaults.set(presetKey, forKey: Keys.presetKey) }
     }
-    @Published var vesselShape: VesselShape {
-        didSet { defaults.set(vesselShape.rawValue, forKey: Keys.vesselShape) }
-    }
-    @Published var monochrome: Bool {
-        didSet { defaults.set(monochrome, forKey: Keys.monochrome) }
+    /// How far back to total usage for the display — lifetime, or a
+    /// rolling window. See `UsageRange`.
+    @Published var usageRange: UsageRange {
+        didSet { defaults.set(usageRange.rawValue, forKey: Keys.usageRange) }
     }
     @Published var launchAtLogin: Bool {
         didSet {
@@ -46,8 +44,7 @@ final class AppSettings: ObservableObject {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         presetKey = defaults.string(forKey: Keys.presetKey) ?? Presets.defaultKey
-        vesselShape = VesselShape(rawValue: defaults.string(forKey: Keys.vesselShape) ?? "") ?? .auto
-        monochrome = defaults.bool(forKey: Keys.monochrome)
+        usageRange = UsageRange(rawValue: defaults.string(forKey: Keys.usageRange) ?? "") ?? .lifetime
         launchAtLogin = defaults.bool(forKey: Keys.launchAtLogin)
         refreshIntervalSeconds = (defaults.object(forKey: Keys.refreshInterval) as? Double) ?? 30
         customLogPaths = defaults.stringArray(forKey: Keys.customLogPaths) ?? []

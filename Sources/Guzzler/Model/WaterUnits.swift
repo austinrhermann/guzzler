@@ -22,7 +22,7 @@ enum WaterLadder {
     /// growth. No buckets, no barrels — this is fixed, don't relitigate it.
     static let units: [WaterUnit] = [
         WaterUnit(key: "glass", singular: "glass", plural: "glasses", ml: 8 * flOzML, promoteAt: 32),
-        WaterUnit(key: "jug", singular: "jug", plural: "jugs", ml: 128 * flOzML, promoteAt: nil),
+        WaterUnit(key: "jug", singular: "gallon jug", plural: "gallon jugs", ml: 128 * flOzML, promoteAt: nil),
     ]
 
     /// Below this, don't express as glasses at all — show a raw volume.

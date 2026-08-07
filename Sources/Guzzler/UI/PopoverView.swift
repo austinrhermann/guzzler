@@ -34,6 +34,9 @@ struct PopoverView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 2) {
+            Text(settings.usageRange.label)
+                .font(.caption)
+                .foregroundStyle(.secondary)
             Text(engine.reading.text)
                 .font(.system(size: 20, weight: .semibold))
             Text(formatVolume(engine.totalWaterML))

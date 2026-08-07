@@ -1,22 +1,14 @@
 import AppKit
 
-/// Which vessel to draw. `.auto` follows the ladder tier (glass below the
-/// jug handoff, jug at and above it) — see `shapeForTier`.
-enum VesselShape: String, CaseIterable, Codable {
-    case auto, glass, jug
-}
-
-/// A concrete, resolved shape — never `.auto`.
+/// Which vessel to draw, resolved from the ladder tier — always "auto",
+/// there's no user-facing override: glass below the jug handoff, jug at
+/// and above it.
 enum ConcreteVesselShape {
     case glass, jug
 }
 
-func shapeForTier(_ tier: Int, preference: VesselShape) -> ConcreteVesselShape {
-    switch preference {
-    case .glass: return .glass
-    case .jug: return .jug
-    case .auto: return tier >= 1 ? .jug : .glass
-    }
+func shapeForTier(_ tier: Int) -> ConcreteVesselShape {
+    tier >= 1 ? .jug : .glass
 }
 
 /// Tuned constants ported verbatim from
@@ -48,8 +40,6 @@ enum WaveTuning {
 
     static let waterTop = NSColor(hex: "#6aaef8")
     static let waterBot = NSColor(hex: "#2f7fd4")
-    static let monochromeTop = NSColor(hex: "#9a9a9e")
-    static let monochromeBot = NSColor(hex: "#5c5c60")
 }
 
 /// Height offset of the waterline at normalised x. This is the animation.

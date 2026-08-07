@@ -21,7 +21,10 @@ final class MilestoneNotifier {
     init(engine: UsageEngine, defaults: UserDefaults = .standard) {
         self.defaults = defaults
         requestAuthorizationIfBundled()
-        cancellable = engine.$reading.sink { [weak self] reading in self?.consider(reading: reading) }
+        // Always the lifetime reading, never the display range — a
+        // "finished a glass" achievement shouldn't un-fire because the
+        // user has the menu bar showing a rolling window.
+        cancellable = engine.$lifetimeReading.sink { [weak self] reading in self?.consider(reading: reading) }
     }
 
     /// UserNotifications requires a proper signed app bundle — calling it
