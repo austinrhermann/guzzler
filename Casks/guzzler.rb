@@ -19,10 +19,10 @@ cask "guzzler" do
   version "0.1.0" # PLACEHOLDER — bump to match the tagged release
   sha256 "0000000000000000000000000000000000000000000000000000000000000000" # PLACEHOLDER
 
-  url "https://github.com/austinhermann/guzzler/releases/download/v#{version}/Guzzler-#{version}.zip" # PLACEHOLDER — no release exists at this URL yet
+  url "https://github.com/austinrhermann/guzzler/releases/download/v#{version}/Guzzler-#{version}.zip"
   name "Guzzler"
   desc "Menu bar app showing Claude Code token usage as water consumed"
-  homepage "https://github.com/austinhermann/guzzler" # PLACEHOLDER — update if hosted elsewhere
+  homepage "https://github.com/austinrhermann/guzzler"
 
   depends_on macos: ">= :ventura" # macOS 13, matching Package.swift's platforms
 
