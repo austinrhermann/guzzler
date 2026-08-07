@@ -1,19 +1,51 @@
 # Guzzler
 
-A macOS menu bar app that shows Claude Code token usage as water consumed.
+A macOS menu bar app that shows your Claude Code token usage as **water
+consumed**, with the icon filling up like a graduated cylinder over the
+course of the day.
 
 Formerly an internal prototype called "Waterline" — the validated Python
 math model and JSONL/ledger logic this app ports live untouched under
-[`reference/waterline/`](reference/waterline/), including the derivation and
-sources in [`docs/WATER_MATH.md`](reference/waterline/docs/WATER_MATH.md).
+[`reference/waterline/`](reference/waterline/), including the full
+derivation and sources in
+[`docs/WATER_MATH.md`](reference/waterline/docs/WATER_MATH.md).
 
-## Status
+## What it does
 
-M0–M2 done: app skeleton, JSONL transcript scanner + lifetime ledger, and the
-water/energy math model, all ported to Swift with tests. No custom icon
-rendering yet — the menu bar shows a placeholder glyph.
+- Reads Claude Code's local transcripts at `~/.claude/projects/**/*.jsonl` —
+  no API key, no login, no network access at all.
+- Converts token usage → energy → water through a transparent, sourced,
+  tunable chain of multiplications (four presets, from Google's own
+  disclosed figure up to an industry-average estimate).
+- Shows the running total in the menu bar as a filling glass, handing off
+  to a gallon jug at 32 glasses, with a `×N` multiplier for further growth.
+- A lifetime ledger (`~/.guzzler/ledger.json`) survives log rotation and
+  deletion — it only ever grows, tallying from whenever you first ran the
+  app forward.
+- Popover shows the ladder reading, token breakdown by class, energy in
+  Wh, a 14-day sparkline, and the current preset's L/kWh figure.
+- Notifies you when you finish a glass or a jug.
+- `--json` CLI companion for scripting or a Claude Code statusline.
+
+## What this is not
+
+This is an **estimate, accurate to roughly an order of magnitude** — not a
+measurement, and not Anthropic's data. It excludes model training,
+chip fabrication, watershed stress and seasonality, and water withdrawal
+(these are consumption figures). Anthropic doesn't publish per-token
+energy or per-facility water, so the four presets bracket a plausible
+range rather than describing real infrastructure — batching and
+utilization alone swing per-token energy by 8–20×. The uncertainty is
+part of the product: the popover shows the preset and its L/kWh figure
+next to the number, on purpose. Not affiliated with, endorsed by, or
+sponsored by Anthropic. Claude is a trademark of Anthropic PBC.
+
+Full derivation, sources, and the preset comparison table:
+[`docs/WATER_MATH.md`](reference/waterline/docs/WATER_MATH.md).
 
 ## Build
+
+Requires the Swift toolchain (Xcode or Command Line Tools) and macOS 13+.
 
 ```bash
 swift build
@@ -22,5 +54,36 @@ swift run Guzzler          # dev loop — suppresses the Dock icon itself
 ./scripts/build-app.sh     # produces dist/Guzzler.app
 ```
 
-Not affiliated with, endorsed by, or sponsored by Anthropic. Claude is a
-trademark of Anthropic PBC.
+## CLI
+
+```bash
+Guzzler.app/Contents/MacOS/Guzzler --json                       # lifetime-equivalent "all" scan
+Guzzler.app/Contents/MacOS/Guzzler --json --range today
+Guzzler.app/Contents/MacOS/Guzzler --json --range lifetime      # reads the persisted ledger
+Guzzler.app/Contents/MacOS/Guzzler --json --preset google_reported
+```
+
+`--range` accepts `today`, `session`, `week`, `month`, `all`, `lifetime`.
+
+## Status
+
+All of M0–M6 from the original build brief are in: skeleton, JSONL
+scanner + lifetime ledger, water/energy math, the hand-drawn wave icon,
+popover, settings, milestone notifications, and this CLI. Settings UI,
+launch-at-login, and notifications all require running as a real signed
+`.app` bundle (`SMAppService`/`UserNotifications` don't work from a bare
+`swift run` binary) — use `./scripts/build-app.sh`.
+
+Homebrew distribution (`Casks/guzzler.rb`) is scaffolded but not
+functional yet — it needs a real hosted release (a tagged GitHub release
+with a `.zip`/`.dmg` artifact and its sha256) before `brew install` can
+actually fetch anything.
+
+## Credits
+
+The menu bar app concept follows
+[hamed-elfayome/Claude-Usage-Tracker](https://github.com/hamed-elfayome/Claude-Usage-Tracker).
+Waterline/Guzzler needed token counts instead of usage percentages, so it
+reads the local transcripts rather than the usage API.
+
+MIT — see [LICENSE](LICENSE).
