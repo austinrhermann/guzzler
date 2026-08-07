@@ -133,20 +133,29 @@ final class WaterlineIconView: NSView {
         let span = vessel.bottom - vessel.top
         let level = vessel.bottom - span * fraction
 
+        // Span the wave polygon across the full glyph width, not
+        // vessel.left/right (the vessel's narrowest point — its base for
+        // the glass, which tapers wider toward the rim). The vessel clip
+        // above already trims this to the true outline; anchoring to the
+        // base width instead left the wider top portion of the glass
+        // unfilled even at fraction == 1.
+        let fillLeft: CGFloat = 0
+        let fillRight = glyphSize.width
+
         let steps = 20
         let wavePath = NSBezierPath()
-        wavePath.move(to: NSPoint(x: vessel.left, y: vessel.bottom + 4))
+        wavePath.move(to: NSPoint(x: fillLeft, y: vessel.bottom + 4))
         let meniscusPath = meniscusEnabled ? NSBezierPath() : nil
         for i in 0...steps {
             let xNorm = CGFloat(i) / CGFloat(steps)
-            let x = vessel.left + (vessel.right - vessel.left) * xNorm
+            let x = fillLeft + (fillRight - fillLeft) * xNorm
             let y = level + surfaceOffset(xNorm: xNorm, t: t, unit: WaveTuning.unitPerPoint)
             wavePath.line(to: NSPoint(x: x, y: y))
             if let meniscusPath {
                 if i == 0 { meniscusPath.move(to: NSPoint(x: x, y: y)) } else { meniscusPath.line(to: NSPoint(x: x, y: y)) }
             }
         }
-        wavePath.line(to: NSPoint(x: vessel.right, y: vessel.bottom + 4))
+        wavePath.line(to: NSPoint(x: fillRight, y: vessel.bottom + 4))
         wavePath.close()
 
         NSGradient(starting: topColor, ending: botColor)?.draw(in: wavePath, angle: -90)
@@ -159,7 +168,7 @@ final class WaterlineIconView: NSView {
 
         context.restoreGraphicsState() // drop the vessel clip, keep the translate
 
-        botColor.withAlphaComponent(0.9).setStroke()
+        NSColor.white.setStroke()
         vessel.path.lineWidth = 1.1
         vessel.path.stroke()
 
