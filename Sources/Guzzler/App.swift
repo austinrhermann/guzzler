@@ -19,7 +19,9 @@ struct GuzzlerApp {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory) // no Dock icon, even without a bundle's LSUIElement
 
-        let controller = StatusItemController()
+        let settings = AppSettings()
+        let engine = UsageEngine(settings: settings)
+        let controller = StatusItemController(engine: engine, settings: settings)
         withExtendedLifetime(controller) {
             app.run()
         }
