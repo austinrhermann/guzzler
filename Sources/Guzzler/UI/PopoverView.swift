@@ -14,6 +14,26 @@ struct PopoverView: View {
 
     @State private var rollups: [DailyRollup] = []
 
+    /// Slider order, shortest to longest — dragging right widens the
+    /// window. Same cases/labels as `UsageRange`, just laid out linearly
+    /// instead of in a dropdown.
+    private let usageRangeSteps: [UsageRange] = [
+        .oneHour, .threeHours, .sixHours, .twelveHours,
+        .oneDay, .threeDays, .oneWeek, .oneMonth,
+        .fourMonths, .sixMonths, .oneYear, .lifetime,
+    ]
+
+    private var usageRangeIndexBinding: Binding<Double> {
+        Binding(
+            get: { Double(usageRangeSteps.firstIndex(of: settings.usageRange) ?? 0) },
+            set: { newValue in
+                let index = Int(newValue.rounded())
+                guard usageRangeSteps.indices.contains(index) else { return }
+                settings.usageRange = usageRangeSteps[index]
+            }
+        )
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             header
@@ -34,24 +54,20 @@ struct PopoverView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Picker("", selection: $settings.usageRange) {
-                ForEach(UsageRange.allCases, id: \.self) { range in
-                    Text(range.label).tag(range)
-                }
-            }
-            .labelsHidden()
-            .pickerStyle(.menu)
-            .controlSize(.small)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .help("Milestone notifications always track lifetime usage, regardless of this setting.")
-            .padding(.bottom, 2)
+            Text(settings.usageRange.label)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Slider(value: usageRangeIndexBinding, in: 0...Double(usageRangeSteps.count - 1), step: 1)
+                .controlSize(.small)
+                .help("Milestone notifications always track lifetime usage, regardless of this setting.")
+                .padding(.bottom, 2)
 
             Text(engine.reading.text)
                 .font(.system(size: 20, weight: .semibold))
-            Text(formatVolume(engine.totalWaterML))
+            Text(formatVolume(engine.totalWaterML, system: settings.measurementSystem))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-            Text(nextMilestone(engine.totalWaterML))
+            Text(nextMilestone(engine.totalWaterML, system: settings.measurementSystem))
                 .font(.caption)
                 .foregroundStyle(.secondary)
             if let lastUpdated = engine.lastUpdated {

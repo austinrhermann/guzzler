@@ -8,6 +8,7 @@ final class AppSettings: ObservableObject {
     private enum Keys {
         static let presetKey = "presetKey"
         static let usageRange = "usageRange"
+        static let measurementSystem = "measurementSystem"
         static let launchAtLogin = "launchAtLogin"
         static let refreshInterval = "refreshIntervalSeconds"
         static let customLogPaths = "customLogPaths"
@@ -22,6 +23,11 @@ final class AppSettings: ObservableObject {
     /// rolling window. See `UsageRange`.
     @Published var usageRange: UsageRange {
         didSet { defaults.set(usageRange.rawValue, forKey: Keys.usageRange) }
+    }
+    /// Unit family for raw-volume display (mL/L vs fl oz/gal). Doesn't
+    /// affect the glass/gallon-jug ladder itself — see `MeasurementSystem`.
+    @Published var measurementSystem: MeasurementSystem {
+        didSet { defaults.set(measurementSystem.rawValue, forKey: Keys.measurementSystem) }
     }
     @Published var launchAtLogin: Bool {
         didSet {
@@ -45,6 +51,7 @@ final class AppSettings: ObservableObject {
         self.defaults = defaults
         presetKey = defaults.string(forKey: Keys.presetKey) ?? Presets.defaultKey
         usageRange = UsageRange(rawValue: defaults.string(forKey: Keys.usageRange) ?? "") ?? .lifetime
+        measurementSystem = MeasurementSystem(rawValue: defaults.string(forKey: Keys.measurementSystem) ?? "") ?? .metric
         launchAtLogin = defaults.bool(forKey: Keys.launchAtLogin)
         refreshIntervalSeconds = (defaults.object(forKey: Keys.refreshInterval) as? Double) ?? 30
         customLogPaths = defaults.stringArray(forKey: Keys.customLogPaths) ?? []

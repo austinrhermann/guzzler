@@ -23,6 +23,17 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
+            Section("Units") {
+                Picker("Measurement system", selection: $settings.measurementSystem) {
+                    ForEach(MeasurementSystem.allCases, id: \.self) { system in
+                        Text(system.label).tag(system)
+                    }
+                }
+                Text("The glass / gallon-jug ladder always reads the same way — this only changes the raw volume shown beneath it.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             Section("Behavior") {
                 Toggle("Launch at login", isOn: $settings.launchAtLogin)
                 Stepper(value: $settings.refreshIntervalSeconds, in: 10...300, step: 10) {

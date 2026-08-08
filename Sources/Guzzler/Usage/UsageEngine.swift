@@ -139,6 +139,11 @@ final class UsageEngine: ObservableObject {
             .sink { [weak self] _ in self?.recompute() }
             .store(in: &cancellables)
 
+        settings.$measurementSystem
+            .dropFirst()
+            .sink { [weak self] _ in self?.recompute() }
+            .store(in: &cancellables)
+
         settings.$usageRange
             .dropFirst()
             .sink { [weak self] _ in self?.refresh() }
@@ -170,12 +175,12 @@ final class UsageEngine: ObservableObject {
         }
         breakdownByModel = perModel
         totalWaterML = total
-        reading = waterUnits(total)
+        reading = waterUnits(total, system: settings.measurementSystem)
 
         let lifetimeTotal = ledger.tokensByModel.reduce(0.0) { acc, entry in
             acc + WaterModel.waterML(entry.value, modelClass: entry.key, preset: preset)
         }
-        lifetimeReading = waterUnits(lifetimeTotal)
+        lifetimeReading = waterUnits(lifetimeTotal, system: settings.measurementSystem)
     }
 
     private func startWatching() {

@@ -61,7 +61,7 @@ struct WaterModelTests {
     }
 
     @Test("ladder boundary cases", arguments: [
-        (1.0, "1 glass", ""),
+        (1.0, "1 glass", "\u{00d7}1"),
         (31.999, "31.9 glasses", "\u{00d7}31"),
         (32.0, "2 gallon jugs", "\u{00d7}2"),
         (993.2, "993.2 gallon jugs", "\u{00d7}993"),
@@ -90,11 +90,18 @@ struct WaterModelTests {
         #expect(formatVolume(1_000_000) == "1000 L")
     }
 
-    @Test("no multiplier below the floor")
+    @Test("no multiplier below one whole glass")
     func noMultiplierBelowFloor() {
-        let reading = waterUnits(1.5 * WaterLadder.units[0].ml)
+        let reading = waterUnits(0.5 * WaterLadder.units[0].ml)
         #expect(reading.multiplier == nil)
         #expect(reading.menuBarText() == "")
+    }
+
+    @Test("multiplier appears as soon as the first glass is finished")
+    func multiplierAtOneWholeUnit() {
+        let reading = waterUnits(1.0 * WaterLadder.units[0].ml)
+        #expect(reading.multiplier == 1)
+        #expect(reading.menuBarText() == "\u{00d7}1")
     }
 
     @Test("sub-glass volumes report raw mL, not a fractional glass")

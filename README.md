@@ -88,9 +88,12 @@ Guzzler.app/Contents/MacOS/Guzzler --json                       # lifetime-equiv
 Guzzler.app/Contents/MacOS/Guzzler --json --range today
 Guzzler.app/Contents/MacOS/Guzzler --json --range lifetime      # reads the persisted ledger
 Guzzler.app/Contents/MacOS/Guzzler --json --preset google_reported
+Guzzler.app/Contents/MacOS/Guzzler --json --units imperial
 ```
 
 `--range` accepts `today`, `session`, `week`, `month`, `all`, `lifetime`.
+`--units` accepts `metric` (default; mL/L) or `imperial` (fl oz/gal) — it
+only changes `water_display`, not the glass/gallon-jug ladder.
 
 ## Status
 

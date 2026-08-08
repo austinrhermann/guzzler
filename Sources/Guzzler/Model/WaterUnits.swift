@@ -28,9 +28,10 @@ enum WaterLadder {
     /// Below this, don't express as glasses at all — show a raw volume.
     static let subGlassFloorML: Double = units[0].ml
 
-    /// The "xN" badge is only shown once a vessel is at least this many
-    /// units full. A lone vessel already says it all — never render "x1".
-    static let multiplierFloor = 2
+    /// The "xN" badge is shown once a vessel has at least this many whole
+    /// units in it — including exactly one, so finishing your first glass
+    /// gets its own "x1" confirmation rather than waiting for a second.
+    static let multiplierFloor = 1
 }
 
 /// A reading of some volume in ladder units.
@@ -76,15 +77,27 @@ func fmtCount(_ count: Double, _ unit: WaterUnit) -> String {
 }
 
 /// Unlike `fmtCount`, this uses normal rounding, not truncation — it's the
-/// one exception in the file.
-func formatVolume(_ ml: Double) -> String {
-    if ml < 1 { return String(format: "%.2f mL", ml) }
-    if ml < 1000 { return String(format: "%.1f mL", ml) }
-    if ml < 1_000_000 { return String(format: "%.2f L", ml / 1000) }
-    return String(format: "%.0f L", ml / 1000)
+/// one exception in the file. `system` only picks the unit family (mL/L vs
+/// fl oz/gal); the tiering logic (two decimals while tiny, one/two while
+/// mid-sized, zero once huge) is mirrored across both.
+func formatVolume(_ ml: Double, system: MeasurementSystem = .metric) -> String {
+    switch system {
+    case .metric:
+        if ml < 1 { return String(format: "%.2f mL", ml) }
+        if ml < 1000 { return String(format: "%.1f mL", ml) }
+        if ml < 1_000_000 { return String(format: "%.2f L", ml / 1000) }
+        return String(format: "%.0f L", ml / 1000)
+    case .imperial:
+        let oz = ml / flOzML
+        if oz < 1 { return String(format: "%.2f oz", oz) }
+        if oz < 128 { return String(format: "%.1f oz", oz) }
+        let gal = oz / 128
+        if gal < 1000 { return String(format: "%.2f gal", gal) }
+        return String(format: "%.0f gal", gal)
+    }
 }
 
-func waterUnits(_ ml: Double) -> UnitReading {
+func waterUnits(_ ml: Double, system: MeasurementSystem = .metric) -> UnitReading {
     if ml <= 0 {
         return UnitReading(unit: nil, count: 0.0, text: "empty", tier: -1, fraction: 0.0)
     }
@@ -92,7 +105,7 @@ func waterUnits(_ ml: Double) -> UnitReading {
     let ladder = WaterLadder.units
     if ml < WaterLadder.subGlassFloorML {
         let frac = ml / ladder[0].ml
-        return UnitReading(unit: nil, count: frac, text: formatVolume(ml), tier: -1, fraction: frac)
+        return UnitReading(unit: nil, count: frac, text: formatVolume(ml, system: system), tier: -1, fraction: frac)
     }
 
     var chosen = ladder[ladder.count - 1]
@@ -118,10 +131,10 @@ func waterUnits(_ ml: Double) -> UnitReading {
 
 /// Human-readable distance to the next milestone (a full vessel, or a
 /// promotion to the next tier).
-func nextMilestone(_ ml: Double) -> String {
-    let reading = waterUnits(ml)
+func nextMilestone(_ ml: Double, system: MeasurementSystem = .metric) -> String {
+    let reading = waterUnits(ml, system: system)
     if reading.tier == -1 {
-        return "\(formatVolume(WaterLadder.units[0].ml - ml)) to your first glass"
+        return "\(formatVolume(WaterLadder.units[0].ml - ml, system: system)) to your first glass"
     }
 
     guard let unit = reading.unit else { return "" }

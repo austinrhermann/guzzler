@@ -22,8 +22,14 @@ enum CLI {
         }
         let presetKey = value(for: "--preset", in: arguments) ?? Presets.defaultKey
         let preset = Presets.all[presetKey] ?? Presets.default
+        let unitsArg = value(for: "--units", in: arguments) ?? MeasurementSystem.metric.rawValue
+        guard let units = MeasurementSystem(rawValue: unitsArg) else {
+            let allowed = MeasurementSystem.allCases.map(\.rawValue).joined(separator: ", ")
+            FileHandle.standardError.write(Data("--units must be one of: \(allowed)\n".utf8))
+            exit(1)
+        }
 
-        print(payload(range: range, preset: preset))
+        print(payload(range: range, preset: preset, units: units))
         return true
     }
 
@@ -42,7 +48,7 @@ enum CLI {
         }
     }
 
-    private static func payload(range: String, preset: Preset) -> String {
+    private static func payload(range: String, preset: Preset, units: MeasurementSystem) -> String {
         let now = Date()
         let roots = TranscriptScanner.logRoots()
 
@@ -83,7 +89,7 @@ enum CLI {
             ]
         }
 
-        let reading = waterUnits(totalWaterML)
+        let reading = waterUnits(totalWaterML, system: units)
         let iso = ISO8601DateFormatter()
         iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
 
@@ -92,8 +98,9 @@ enum CLI {
             "generated_at": iso.string(from: now),
             "range": range,
             "preset": preset.key,
+            "units": units.rawValue,
             "water_ml": totalWaterML,
-            "water_display": formatVolume(totalWaterML),
+            "water_display": formatVolume(totalWaterML, system: units),
             "unit": [
                 "text": reading.text,
                 "count": reading.count,
