@@ -30,15 +30,7 @@ derivation and sources in
 ## What this is not
 
 This is an **estimate, accurate to roughly an order of magnitude** — not a
-measurement, and not Anthropic's data. It excludes model training,
-chip fabrication, watershed stress and seasonality, and water withdrawal
-(these are consumption figures). Anthropic doesn't publish per-token
-energy or per-facility water, so the four presets bracket a plausible
-range rather than describing real infrastructure — batching and
-utilization alone swing per-token energy by 8–20×. The uncertainty is
-part of the product: the popover shows the preset and its L/kWh figure
-next to the number, on purpose. Not affiliated with, endorsed by, or
-sponsored by Anthropic. Claude is a trademark of Anthropic PBC.
+measurement.
 
 Full derivation, sources, and the preset comparison table:
 [`docs/WATER_MATH.md`](reference/waterline/docs/WATER_MATH.md).
@@ -108,12 +100,3 @@ Gatekeeper dance.
 
 `Casks/guzzler.rb` points at this repo's own GitHub releases — see
 Install above.
-
-## Credits
-
-The menu bar app concept follows
-[hamed-elfayome/Claude-Usage-Tracker](https://github.com/hamed-elfayome/Claude-Usage-Tracker).
-Waterline/Guzzler needed token counts instead of usage percentages, so it
-reads the local transcripts rather than the usage API.
-
-MIT — see [LICENSE](LICENSE).
