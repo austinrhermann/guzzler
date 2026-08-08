@@ -49,7 +49,16 @@ Download the latest `Guzzler-<version>.zip` from
 [Releases](https://github.com/austinrhermann/guzzler/releases), unzip, and
 move `Guzzler.app` to `/Applications`. It isn't signed or notarized, so on
 first launch **right-click → Open** and confirm the Gatekeeper prompt (a
-plain double-click will refuse to open it).
+plain double-click will refuse to open it). The same lack of signing means
+milestone notifications can't get authorization and never fire — see
+Status below.
+
+**Don't see the icon after launching?** If your menu bar is full, macOS
+silently declines to give the status item room to display — the app is
+running, but nothing appears, no error, no log line. Free up menu bar
+space, or use a menu bar manager like
+[Ice](https://github.com/jordanbaird/Ice) or
+[Bartender](https://www.macbartender.com) to make room.
 
 Or via Homebrew — this repo doesn't follow the `homebrew-<name>` naming
 convention `brew tap user/repo` expects, so tap it by explicit URL first:
@@ -88,9 +97,14 @@ Guzzler.app/Contents/MacOS/Guzzler --json --preset google_reported
 All of M0–M6 from the original build brief are in: skeleton, JSONL
 scanner + lifetime ledger, water/energy math, the hand-drawn wave icon,
 popover, settings, milestone notifications, and this CLI. Settings UI,
-launch-at-login, and notifications all require running as a real signed
+launch-at-login, and notifications all require running as a real
 `.app` bundle (`SMAppService`/`UserNotifications` don't work from a bare
-`swift run` binary) — use `./scripts/build-app.sh`.
+`swift run` binary) — use `./scripts/build-app.sh`. Notifications
+additionally need a *real signed* bundle: the released build is only
+ad-hoc signed, so `UNUserNotificationCenter` authorization fails
+(logged to Console, not surfaced in-app) and milestones never notify.
+Signing + notarizing fixes this and also removes the right-click-to-Open
+Gatekeeper dance.
 
 `Casks/guzzler.rb` points at this repo's own GitHub releases — see
 Install above.

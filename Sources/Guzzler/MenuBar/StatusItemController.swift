@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import CoreGraphics
 import SwiftUI
 
 /// Owns the status item, the custom-drawn icon, and the popover it opens.
@@ -16,11 +17,21 @@ final class StatusItemController: NSObject {
     private var settingsWindowController: SettingsWindowController?
     private var cancellables: Set<AnyCancellable> = []
 
+    /// Explicit autosave name so the "preferred position" defaults key is
+    /// stable (`NSStatusItem Preferred Position GuzzlerStatusItem`) instead
+    /// of AppKit's auto-assigned `Item-0`, which isn't guaranteed to stay
+    /// pointed at this item across relaunches. Also lets us seed a default
+    /// below.
+    private static let autosaveName = "GuzzlerStatusItem"
+
     init(engine: UsageEngine, settings: AppSettings) {
         self.engine = engine
         self.settings = settings
 
+        Self.seedDefaultPositionIfNeeded()
+
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        statusItem.autosaveName = Self.autosaveName
         iconView = WaterlineIconView(frame: NSRect(x: 0, y: 0, width: WaveTuning.boxPoints, height: WaveTuning.boxPoints))
         popover = NSPopover()
 
@@ -50,10 +61,43 @@ final class StatusItemController: NSObject {
         updateIcon(animate: false)
         observeEngine()
         observeWorkspace()
+        logIfMenuBarHasNoRoom()
     }
 
     deinit {
         NSWorkspace.shared.notificationCenter.removeObserver(self)
+    }
+
+    /// Seeds a default preferred position the first time Guzzler ever runs.
+    /// With no preference on file, macOS assigns whatever default slot is
+    /// free at launch — under a menu bar manager (Ice, Bartender) that can
+    /// land in the "hidden" section on every relaunch, since there's
+    /// nothing pinning it in place. A stored position makes it sticky like
+    /// any other status item. Only ever sets it once; after that the user
+    /// (or the OS) owns the position by dragging it.
+    private static func seedDefaultPositionIfNeeded() {
+        let key = "NSStatusItem Preferred Position \(autosaveName)"
+        guard UserDefaults.standard.object(forKey: key) == nil else { return }
+        UserDefaults.standard.set(350, forKey: key)
+    }
+
+    /// On a sufficiently full menu bar, macOS creates the status item but
+    /// never actually composites it on screen — no icon, no window, no
+    /// error, indistinguishable from a crash from the user's side. Checked
+    /// shortly after creation (menu bar layout isn't necessarily settled on
+    /// the same run loop turn) by comparing the item's window against the
+    /// on-screen window list.
+    private func logIfMenuBarHasNoRoom() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            guard let self, let window = self.statusItem.button?.window else { return }
+            let windowNumber = window.windowNumber
+            guard windowNumber > 0 else { return }
+            let onScreen = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: AnyObject]] ?? []
+            let isOnScreen = onScreen.contains { ($0[kCGWindowNumber as String] as? Int) == windowNumber }
+            if !isOnScreen {
+                NSLog("Guzzler: the menu bar status item was created but macOS didn't give it room to display — the menu bar is likely full. Free up space, or use a menu bar manager (Ice, Bartender) to make room.")
+            }
+        }
     }
 
     @objc private func togglePopover() {

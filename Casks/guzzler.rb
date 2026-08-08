@@ -1,13 +1,13 @@
 cask "guzzler" do
   version "0.1.0"
-  sha256 "eeebcfe06019ddffe8f345536328d8f83a2df3eae99cce986b748bba317e04c0"
+  sha256 "d4ab09d7838c5d674eb9eaff19dbf5aa0924d717eab34b72238691c1ff05a920"
 
   url "https://github.com/austinrhermann/guzzler/releases/download/v#{version}/Guzzler-#{version}.zip"
   name "Guzzler"
   desc "Menu bar app showing Claude Code token usage as water consumed"
   homepage "https://github.com/austinrhermann/guzzler"
 
-  depends_on macos: ">= :ventura" # macOS 13, matching Package.swift's platforms
+  depends_on macos: :ventura # macOS 13, matching Package.swift's platforms
 
   app "Guzzler.app"
 

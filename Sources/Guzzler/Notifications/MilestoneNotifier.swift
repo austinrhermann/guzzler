@@ -33,7 +33,16 @@ final class MilestoneNotifier {
     /// Skip entirely outside a real bundle rather than crash the dev loop.
     private func requestAuthorizationIfBundled() {
         guard Bundle.main.bundleIdentifier != nil else { return }
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { [weak self] granted, _ in
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { [weak self] granted, error in
+            if let error {
+                // The most common cause here is an ad-hoc-signed bundle —
+                // UNUserNotificationCenter needs real bundle identity to
+                // grant authorization, so this errors out on an unsigned
+                // build and milestone notifications silently never fire.
+                // Logged rather than surfaced in-app since there's no
+                // notification center to post *to* until this succeeds.
+                NSLog("Guzzler: notification authorization failed (\(error.localizedDescription)) — milestone notifications won't appear. This is expected on an unsigned/ad-hoc-signed build.")
+            }
             Task { @MainActor in self?.authorized = granted }
         }
     }
