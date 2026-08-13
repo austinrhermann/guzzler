@@ -11,10 +11,12 @@ struct WaterModelTests {
     func medianChatPrompt() {
         let counts = TokenCounts(input: 500, output: 300)
         let cases: [(String, Double)] = [
-            ("hyperscale_best", 0.31),
-            ("balanced", 0.62),
-            ("industry_average", 1.01),
-            ("google_reported", 0.09),
+            ("hyperscale_best", 0.199126),
+            ("balanced", 1.290337),
+            ("us_fleet", 1.461586),
+            ("federal_high", 3.234693),
+            ("legacy_pessimistic", 3.809947),
+            ("google_calibration", 0.522153),
         ]
         for (key, expected) in cases {
             let ml = WaterModel.waterML(counts, modelClass: "sonnet", preset: Presets.all[key]!)
@@ -24,12 +26,19 @@ struct WaterModelTests {
 
     @Test("full agentic session matches sanity_check.py's table across all presets")
     func fullAgenticSession() {
-        let counts = TokenCounts(input: 1_500, cacheWrite5m: 60_000, cacheRead: 2_000_000, output: 40_000)
+        // n_calls: 25 is required here, not optional — this is a multi-call
+        // aggregate, and Swift's `calls` default of 0 only behaves like "one
+        // call" via WaterModel's max(_, 1) guard. Without it, the attention
+        // cross-term would treat the entire ~2M-token pile as one call's
+        // context and wildly overshoot (see sanity_check.py's own history).
+        let counts = TokenCounts(input: 1_500, cacheWrite5m: 60_000, cacheRead: 2_000_000, output: 40_000, calls: 25)
         let cases: [(String, Double)] = [
-            ("hyperscale_best", 224),
-            ("balanced", 445),
-            ("industry_average", 725),
-            ("google_reported", 67),
+            ("hyperscale_best", 183.874240),
+            ("balanced", 1191.505075),
+            ("us_fleet", 1349.636922),
+            ("federal_high", 2986.934876),
+            ("legacy_pessimistic", 3518.127125),
+            ("google_calibration", 482.159118),
         ]
         for (key, expected) in cases {
             let ml = WaterModel.waterML(counts, modelClass: "opus", preset: Presets.all[key]!)
@@ -39,7 +48,22 @@ struct WaterModelTests {
 
     @Test("balanced preset's litres-per-kWh matches the documented figure")
     func balancedPresetConstant() {
-        #expect(abs(Presets.all["balanced"]!.litresPerKwhIT() - 3.116) < 1e-9)
+        #expect(abs(Presets.all["balanced"]!.litresPerKwhIT() - 2.916) < 1e-9)
+    }
+
+    @Test("Google boundary calibration: accelerator 0.10 Wh reproduces facility 0.24 Wh / onsite 0.26 mL")
+    func googleCalibration() {
+        // Port of calibrate_against_google() — if an edit to itOverhead or
+        // the google_calibration preset breaks this, the edit is wrong.
+        let accelWh = 0.10
+        let preset = Presets.all["google_calibration"]!
+
+        let itWh = accelWh * WaterModel.itOverhead
+        let facilityWh = itWh * preset.pue
+        let onsiteMl = (itWh / 1000.0) * preset.wue * 1000.0
+
+        #expect(abs(facilityWh - 0.24) / 0.24 < 0.02, "facility: got \(facilityWh)")
+        #expect(abs(onsiteMl - 0.26) / 0.26 < 0.02, "onsite: got \(onsiteMl)")
     }
 
     @Test("classifyModel matches substring rules")

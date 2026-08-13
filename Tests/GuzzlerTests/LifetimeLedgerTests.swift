@@ -183,7 +183,7 @@ struct LifetimeLedgerTests {
         let ledger = try LifetimeLedgerUpdater.updateLedger(forRoots: [dir], ledgerPath: ledgerPath)
 
         #expect(ledger.requests == 1)
-        #expect(ledger.tokensByModel["unknown"] == TokenCounts(input: 1, cacheWrite5m: 2, cacheWrite1h: 3, cacheRead: 4, output: 5))
+        #expect(ledger.tokensByModel["unknown"] == TokenCounts(input: 1, cacheWrite5m: 2, cacheWrite1h: 3, cacheRead: 4, output: 5, calls: 1))
     }
 }
 

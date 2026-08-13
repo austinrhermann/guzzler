@@ -3,10 +3,19 @@ Waterline — token -> water consumption model.
 
 Everything here is an ESTIMATE built from public numbers. Anthropic does not
 publish per-token energy or per-datacenter water figures, so this model is a
-transparent chain of four multiplications, each with a citable source and a
+transparent chain of multiplications, each with a citable source and a
 plausible range. Swap presets to see the spread.
 
-    tokens -> IT energy (Wh) -> facility energy (Wh) -> water (L)
+    tokens -> accelerator energy (Wh) -> IT energy (Wh) -> facility energy (Wh) -> water (L)
+
+Reports TWO water numbers, always:
+  - onsite  (water_ml_onsite):  cooling water only. Comparable to Google /
+    Altman / operator WUE disclosures.
+  - total   (water_ml_total):   onsite + offsite generation water.
+    Comparable to Ren et al. / EESI / academic estimates.
+
+Reporting only the total and comparing it to an onsite disclosure is the
+single most common error in this space. Don't do it.
 
 See docs/WATER_MATH.md for the full derivation and sources.
 """
@@ -14,43 +23,82 @@ See docs/WATER_MATH.md for the full derivation and sources.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, asdict
+from dataclasses import asdict, dataclass, field
 from typing import Dict
 
 # ---------------------------------------------------------------------------
-# Layer 1: tokens -> IT energy
+# Hardware / physical constants
 # ---------------------------------------------------------------------------
 
-# Energy for one UNCACHED INPUT token on a Sonnet-class model, in watt-hours.
-# Anchored so that an output token lands at 5e-4 Wh, the midpoint of Epoch AI's
-# empirical 1e-4 .. 2e-3 Wh/output-token range.
+# H100-class: 700 W package against 3.35 TB/s HBM bandwidth. For a
+# bandwidth-bound kernel, whole-GPU power over achieved bandwidth is the right
+# accounting. 700 / 3.35e12 = 2.1e-10 J/byte.
+HBM_J_PER_BYTE = 2.1e-10
+
+# Off-accelerator tier transfer (PCIe / NVLink / fabric), incl. controller overhead.
+LINK_J_PER_BYTE = 1.0e-9
+
+# KV cache bytes per token. Depends entirely on layer count, GQA ratio, head
+# dim and KV precision. fp16 + 80 layers + 8 KV heads x 128 dim -> ~320 KB.
+# fp8 + aggressive GQA -> ~40 KB. Long-context stacks push hard toward the low
+# end precisely because attention cost scales with this number.
+# Plausible range: 40_000 - 300_000.
+KV_BYTES_PER_TOKEN = 100_000
+
+# Memory residency power while a cache entry is alive.
+MEM_W_PER_GB_HOT = 1.00   # HBM / fast tier — where 5-minute entries live
+MEM_W_PER_GB_COLD = 0.10  # host DRAM tier — where 1-hour entries get evicted to
+
+CACHE_TTL_SHORT_S = 300
+CACHE_TTL_LONG_S = 3600
+
+# ---------------------------------------------------------------------------
+# Layer 1: tokens -> accelerator energy
+# ---------------------------------------------------------------------------
+
+# Energy for one UNCACHED INPUT token on a Sonnet-class model, ACCELERATOR
+# ONLY and marginal, in watt-hours. Anchored so that an *output* token
+# (weight 5.0) lands at 5e-4 Wh — the geometric mean (4.47e-4, rounded up) of
+# Epoch AI's empirical 1e-4..2e-3 Wh/output-token range. Geometric, not
+# arithmetic: the range spans 20x, so the log midpoint is the honest centre.
 E_BASE_WH_PER_TOKEN = 1.0e-4
 
-# Relative compute cost of each token class. Anthropic's own price ratios are
-# the best public proxy we have for relative compute: input 1x, 5-min cache
-# write 1.25x, 1-hour cache write 2x, cache read 0.1x, output 5x.
-#
-# The physics roughly agrees: prefill is compute-bound and batches beautifully,
-# decode is memory-bandwidth-bound and generates one token per forward pass,
-# and a cache read skips the forward pass entirely (it's a KV fetch).
-TOKEN_ENERGY_WEIGHTS: Dict[str, float] = {
-    "input": 1.0,
-    "cache_write_5m": 1.25,
-    "cache_write_1h": 2.0,
-    "cache_read": 0.1,
-    "output": 5.0,
-}
+# Relative compute cost of each token class.
+#   input          : baseline — prefill, compute-bound, batches well.
+#   cache write    : prefill plus a memory write; the write itself is cheap.
+#                    Residency (below) is charged separately, once, at write
+#                    time — NOT folded into this weight.
+#   output         : one forward pass per token, bandwidth-bound, poor
+#                     batching. NOTE: MFU reasoning suggests the true
+#                     decode:prefill energy ratio may be 10-30x, not 5x. 5.0
+#                     is Anthropic's price ratio and is probably a FLOOR.
+#                     Raising it means lowering E_BASE to hold the output
+#                     anchor, which REDUCES input-heavy estimates.
+# Cache read has no flat weight here — see cache_read_wh_per_token() below;
+# it's a tier transfer, not a forward pass, and is nearly free.
+W_INPUT = 1.0
+W_CACHE_WRITE = 1.05
+W_OUTPUT = 5.0
 
 # Model size multiplier, relative to Sonnet-class. Deliberately gentler than
 # the price ratio (Opus is 5x Sonnet's price but almost certainly not 5x its
-# active parameter count — price carries margin and scarcity, not just FLOPs).
-# This is the weakest link in the whole chain. Tune freely.
+# active parameter count — price carries margin and scarcity, not just
+# FLOPs). Larger models also need more tensor/pipeline parallelism though,
+# which pulls the other way. 4.0 is a judgement call with a defensible range
+# of 2-5. This is the weakest link in the whole chain. Tune freely.
 MODEL_ENERGY_MULTIPLIER: Dict[str, float] = {
     "haiku": 0.35,
     "sonnet": 1.0,
-    "opus": 3.0,
+    "opus": 4.0,
     "unknown": 1.0,
 }
+
+# Orthogonal uncertainty axis on Layer 1. Batching and utilisation swing
+# per-token energy by 8-20x and are the largest single source of error in
+# the whole model. The water presets do NOT capture this — that's what this
+# is for.
+ENERGY_SCENARIO: Dict[str, float] = {"low": 0.2, "mid": 1.0, "high": 4.0}
+DEFAULT_ENERGY_SCENARIO = "mid"
 
 
 def classify_model(model_id: str | None) -> str:
@@ -65,19 +113,85 @@ def classify_model(model_id: str | None) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Layer 2 + 3: IT energy -> facility energy -> water
+# Derived constants — cache read, write residency, and the attention term
+# ---------------------------------------------------------------------------
+
+
+def cache_read_wh_per_token() -> float:
+    """A cache read is a tier transfer, not a forward pass. It is nearly free.
+
+    The classic 0.1 price-ratio weight is ~360x this. Price is buying HBM
+    *capacity* (an economic cost) and amortised residency — not read energy.
+    Residency is charged at write time instead, where it belongs.
+    """
+    return KV_BYTES_PER_TOKEN * LINK_J_PER_BYTE / 3600.0
+
+
+def residency_wh_per_token(ttl_s: float, w_per_gb: float) -> float:
+    """Memory held alive for the TTL. Charged ONCE, at write.
+
+    Charging per read (as the price ratio does) overcharges a prefix that is
+    read 20 times inside one 5-minute window by 20x — exactly the Claude Code
+    access pattern, and the largest single error in the previous version of
+    this model.
+    """
+    gb = KV_BYTES_PER_TOKEN / 1e9
+    return gb * w_per_gb * (ttl_s / 3600.0)
+
+
+def k_attn_wh() -> float:
+    """Wh per (context token x output token).
+
+    Decode attention reads the whole KV cache once per generated token, and
+    — unlike weight reads — this does NOT amortise across the batch, because
+    every sequence has its own cache. The cost therefore scales with
+    context_length x output_tokens, a cross term that a per-class weight
+    model structurally cannot express. At long context this can exceed the
+    entire base output-token cost; it's negligible for short prompts, which
+    is why it's not double-counted against the Epoch/Google anchors above
+    (both short-context).
+    """
+    return KV_BYTES_PER_TOKEN * HBM_J_PER_BYTE / 3600.0
+
+
+# ---------------------------------------------------------------------------
+# Layer 2: accelerator energy -> IT energy
+# ---------------------------------------------------------------------------
+
+# Host CPUs, DRAM, and idle/reserved machine provisioning. This is IT energy,
+# NOT facility overhead — PUE's denominator *is* IT energy, so anything
+# folded into "IT" sits below the PUE multiplier, not above it.
+#
+# Derived from Google (arXiv:2508.15734): accelerator-only 0.10 Wh vs
+# comprehensive 0.24 Wh for the same median prompt, at a fleet PUE of 1.09.
+#   0.24 / 1.09 / 0.10 = 2.20
+# This link did not exist in the previous version of this model; its absence
+# was a straight 2.2x undercount.
+IT_OVERHEAD = 2.20
+
+# ---------------------------------------------------------------------------
+# Layer 3 + 4: IT energy -> facility energy -> water
 # ---------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
 class Preset:
-    """A named set of infrastructure assumptions."""
+    """A named set of infrastructure assumptions.
+
+    wue : L of onsite cooling water per kWh of *IT* energy (Green Grid
+          definition — the denominator is IT equipment energy, not facility
+          energy). SITE water only. If a published figure is actually
+          "source WUE" it already includes generation water and must not be
+          paired with a wif.
+    wif : L of offsite (power-generation) water per kWh of *facility*
+          electricity.
+    """
 
     key: str
     label: str
     pue: float          # facility energy / IT energy
     wue: float          # L of onsite cooling water per kWh of IT energy
-    wif: float          # L of offsite water per kWh of facility electricity
+    wif: float           # L of offsite water per kWh of facility electricity
     note: str
 
     def litres_per_kwh_it(self) -> float:
@@ -88,45 +202,59 @@ class Preset:
 
 
 PRESETS: Dict[str, Preset] = {
-    # Best-case modern hyperscaler. AWS reported a fleet WUE of 0.19 L/kWh;
-    # WIF assumes a cleaner-than-average, low-water grid mix.
     "hyperscale_best": Preset(
         key="hyperscale_best",
         label="Hyperscale, best case",
-        pue=1.15,
-        wue=0.19,
-        wif=1.20,
-        note="AWS-reported WUE, efficient PUE, low-water grid mix.",
+        pue=1.10,
+        wue=0.12,
+        wif=0.30,
+        note="AWS 2025 fleet WUE 0.12 L/kWh; heavy clean-energy PPA matching.",
     ),
-    # Default. Plausible for a large AI-serving fleet on a mixed US grid.
     "balanced": Preset(
         key="balanced",
         label="Balanced (default)",
         pue=1.20,
-        wue=0.50,
+        wue=0.30,
         wif=2.18,
-        note="Good-but-not-best cooling; US average water intensity for "
-             "electricity generation (2.18 L/kWh).",
+        note="Microsoft fleet ~0.27-0.30 L/kWh; 2015 US attributional grid "
+             "water intensity (2.18 L/kWh).",
     ),
-    # Industry-average colo, thirstier grid.
-    "industry_average": Preset(
-        key="industry_average",
-        label="Industry average",
+    "us_fleet": Preset(
+        key="us_fleet",
+        label="US fleet (measured)",
+        pue=1.35,
+        wue=0.36,
+        wif=2.18,
+        note="LBNL measured US aggregate site WUE 0.36 L/kWh (through 2023).",
+    ),
+    "federal_high": Preset(
+        key="federal_high",
+        label="Federal high estimate",
+        pue=1.50,
+        wue=0.50,
+        wif=4.54,
+        note="EESI/federal: 211 Bgal indirect water over 176 TWh in 2023 = "
+             "4.54 L/kWh.",
+    ),
+    "legacy_pessimistic": Preset(
+        key="legacy_pessimistic",
+        label="Legacy pessimistic (upper bound)",
         pue=1.50,
         wue=1.80,
-        wif=2.18,
-        note="Green Grid / Meta-cited industry average WUE of 1.8 L/kWh.",
+        wif=4.54,
+        note="Old Green Grid 1.8 L/kWh 'industry average'. NOT supported by "
+             "measured fleet data (LBNL says 0.36). Upper bound only.",
     ),
-    # Calibrated so a median chat prompt lands on Google's published 0.26 mL
-    # figure for Gemini. Useful as a sanity floor, not as a Claude estimate.
-    "google_reported": Preset(
-        key="google_reported",
-        label="Google-reported (calibration floor)",
+    "google_calibration": Preset(
+        key="google_calibration",
+        label="Google calibration (boundary check)",
         pue=1.09,
-        wue=0.14,
-        wif=0.30,
-        note="Back-solved to reproduce Google's 0.26 mL per median Gemini "
-             "text prompt. Their grid and cooling are unusually water-light.",
+        wue=1.18,
+        wif=0.00,
+        note="Back-solved from Google's 0.26 mL / 0.24 Wh disclosure. wif=0 "
+             "because Google's figure is COOLING WATER ONLY. wue=1.18 = "
+             "0.26 mL / (0.24/1.09 Wh). A boundary calibration, not a Claude "
+             "estimate.",
     ),
 }
 
@@ -145,6 +273,15 @@ class TokenCounts:
     cache_write_1h: int = 0
     cache_read: int = 0
     output: int = 0
+    # How many API calls this bucket aggregates. Needed to average context
+    # length for the attention cross-term below (avg_context = prompt/n +
+    # output/n/2). Defaults to 0, NOT 1 — this dataclass is additively
+    # aggregated via __add__ (and by waterline.py's ledger), and a default
+    # of 1 would silently inflate every aggregate's call count by one every
+    # time a fresh zero-valued TokenCounts() is folded in. Code that builds
+    # one of these from a single parsed usage event must pass n_calls=1
+    # explicitly.
+    n_calls: int = 0
 
     def total(self) -> int:
         return (
@@ -155,6 +292,14 @@ class TokenCounts:
             + self.output
         )
 
+    def resolved_avg_context(self) -> float:
+        """Mean KV depth attended over during decode: prompt length, plus
+        half the generated tokens (context grows as you decode), averaged
+        over however many calls this bucket represents."""
+        n = max(self.n_calls, 1)
+        prompt = self.input + self.cache_write_5m + self.cache_write_1h + self.cache_read
+        return prompt / n + (self.output / n) / 2.0
+
     def __add__(self, other: "TokenCounts") -> "TokenCounts":
         return TokenCounts(
             input=self.input + other.input,
@@ -162,64 +307,149 @@ class TokenCounts:
             cache_write_1h=self.cache_write_1h + other.cache_write_1h,
             cache_read=self.cache_read + other.cache_read,
             output=self.output + other.output,
+            n_calls=self.n_calls + other.n_calls,
         )
 
     def as_dict(self) -> dict:
         return asdict(self)
 
 
-def it_energy_wh(counts: TokenCounts, model_class: str = "sonnet") -> float:
-    """Tokens -> IT-equipment energy in watt-hours."""
-    mult = MODEL_ENERGY_MULTIPLIER.get(model_class, 1.0)
-    weighted = sum(
-        getattr(counts, field) * weight
-        for field, weight in TOKEN_ENERGY_WEIGHTS.items()
-    )
-    return weighted * E_BASE_WH_PER_TOKEN * mult
+def it_energy_wh(counts: TokenCounts, model_class: str = "sonnet",
+                  energy_scenario: str = DEFAULT_ENERGY_SCENARIO) -> float:
+    """Tokens -> IT-equipment energy in watt-hours.
+
+    Internally: tokens -> accelerator energy (weighted per class, plus the
+    attention cross term) -> IT energy (x IT_OVERHEAD). The external
+    contract — this returns IT-level Wh — is unchanged from before; the
+    accelerator stage is new machinery underneath it.
+    """
+    mult = MODEL_ENERGY_MULTIPLIER.get(model_class, 1.0) * ENERGY_SCENARIO[energy_scenario]
+    e = E_BASE_WH_PER_TOKEN
+    res_hot = residency_wh_per_token(CACHE_TTL_SHORT_S, MEM_W_PER_GB_HOT)
+    res_cold = residency_wh_per_token(CACHE_TTL_LONG_S, MEM_W_PER_GB_COLD)
+
+    accel_wh = (
+        counts.input * W_INPUT * e
+        + counts.cache_write_5m * (W_CACHE_WRITE * e + res_hot)
+        + counts.cache_write_1h * (W_CACHE_WRITE * e + res_cold)
+        + counts.cache_read * cache_read_wh_per_token()
+        + counts.output * W_OUTPUT * e
+        + counts.resolved_avg_context() * counts.output * k_attn_wh()
+    ) * mult
+
+    return accel_wh * IT_OVERHEAD
 
 
 def water_ml(counts: TokenCounts, model_class: str = "sonnet",
-             preset: str | Preset = DEFAULT_PRESET) -> float:
-    """Tokens -> water consumption in millilitres."""
+             preset: str | Preset = DEFAULT_PRESET,
+             energy_scenario: str = DEFAULT_ENERGY_SCENARIO) -> float:
+    """Tokens -> total water consumption (onsite + offsite) in millilitres."""
     p = preset if isinstance(preset, Preset) else PRESETS[preset]
-    kwh_it = it_energy_wh(counts, model_class) / 1000.0
+    kwh_it = it_energy_wh(counts, model_class, energy_scenario) / 1000.0
     litres = kwh_it * p.litres_per_kwh_it()
     return litres * 1000.0
 
 
 def water_breakdown(counts: TokenCounts, model_class: str = "sonnet",
-                    preset: str | Preset = DEFAULT_PRESET) -> dict:
-    """Full audit trail for one bucket of tokens. Useful for the popover UI."""
+                     preset: str | Preset = DEFAULT_PRESET,
+                     energy_scenario: str = DEFAULT_ENERGY_SCENARIO) -> dict:
+    """Full audit trail for one bucket of tokens. Useful for the popover UI.
+
+    Reports onsite and total water separately, always — see the module
+    docstring. `energy_wh_accel` is the new pre-IT-overhead figure;
+    `energy_wh_it`/`energy_wh_facility`/`water_ml_onsite`/`water_ml_offsite`/
+    `water_ml_total` keep their existing names and meanings.
+    """
     p = preset if isinstance(preset, Preset) else PRESETS[preset]
-    mult = MODEL_ENERGY_MULTIPLIER.get(model_class, 1.0)
+    mult = MODEL_ENERGY_MULTIPLIER.get(model_class, 1.0) * ENERGY_SCENARIO[energy_scenario]
+    e = E_BASE_WH_PER_TOKEN
+    res_hot = residency_wh_per_token(CACHE_TTL_SHORT_S, MEM_W_PER_GB_HOT)
+    res_cold = residency_wh_per_token(CACHE_TTL_LONG_S, MEM_W_PER_GB_COLD)
+    avg_context = counts.resolved_avg_context()
+
+    raw_wh = {
+        "input": counts.input * W_INPUT * e,
+        "cache_write_5m": counts.cache_write_5m * (W_CACHE_WRITE * e + res_hot),
+        "cache_write_1h": counts.cache_write_1h * (W_CACHE_WRITE * e + res_cold),
+        "cache_read": counts.cache_read * cache_read_wh_per_token(),
+        "output": counts.output * W_OUTPUT * e,
+        "attention": avg_context * counts.output * k_attn_wh(),
+    }
+    tokens_for = {
+        "input": counts.input,
+        "cache_write_5m": counts.cache_write_5m,
+        "cache_write_1h": counts.cache_write_1h,
+        "cache_read": counts.cache_read,
+        "output": counts.output,
+        "attention": counts.output,  # cross-term; no token count of its own
+    }
 
     per_class = {}
-    for field, weight in TOKEN_ENERGY_WEIGHTS.items():
-        n = getattr(counts, field)
-        wh = n * weight * E_BASE_WH_PER_TOKEN * mult
-        per_class[field] = {
+    accel_wh = 0.0
+    for name, raw in raw_wh.items():
+        wh = raw * mult
+        accel_wh += wh
+        n = tokens_for[name]
+        weight = (wh / (n * e * mult)) if n else 0.0
+        class_it_wh = wh * IT_OVERHEAD
+        per_class[name] = {
             "tokens": n,
             "weight": weight,
             "energy_wh": wh,
-            "water_ml": (wh / 1000.0) * p.litres_per_kwh_it() * 1000.0,
+            "water_ml": (class_it_wh / 1000.0) * p.litres_per_kwh_it() * 1000.0,
         }
 
-    wh_it = sum(v["energy_wh"] for v in per_class.values())
-    kwh_it = wh_it / 1000.0
+    it_wh = accel_wh * IT_OVERHEAD
+    facility_wh = it_wh * p.pue
+    kwh_it = it_wh / 1000.0
     onsite_ml = kwh_it * p.wue * 1000.0
     offsite_ml = kwh_it * p.pue * p.wif * 1000.0
 
     return {
         "preset": p.key,
         "model_class": model_class,
+        "energy_scenario": energy_scenario,
         "tokens_total": counts.total(),
-        "energy_wh_it": wh_it,
-        "energy_wh_facility": wh_it * p.pue,
+        "energy_wh_accel": accel_wh,
+        "energy_wh_it": it_wh,
+        "energy_wh_facility": facility_wh,
         "water_ml_onsite": onsite_ml,
         "water_ml_offsite": offsite_ml,
         "water_ml_total": onsite_ml + offsite_ml,
         "per_token_class": per_class,
     }
+
+
+# ---------------------------------------------------------------------------
+# Calibration — this must keep passing
+# ---------------------------------------------------------------------------
+
+
+def calibrate_against_google(verbose: bool = False) -> bool:
+    """Google published both boundaries for the same median Gemini prompt:
+        accelerator-only  : 0.10 Wh, 0.12 mL
+        comprehensive     : 0.24 Wh, 0.26 mL   (fleet PUE 1.09)
+
+    Our chain must reproduce the comprehensive figures from the accelerator
+    one. If IT_OVERHEAD or the google_calibration preset is edited and this
+    breaks, the edit is wrong.
+    """
+    accel = 0.10
+    p = PRESETS["google_calibration"]
+
+    it = accel * IT_OVERHEAD
+    facility = it * p.pue
+    water_ml_onsite = (it / 1000.0) * p.wue * 1000.0
+
+    ok_e = abs(facility - 0.24) / 0.24 < 0.02
+    ok_w = abs(water_ml_onsite - 0.26) / 0.26 < 0.02
+
+    if verbose:
+        print(f"  energy : {accel} Wh accel -> {facility:.4f} Wh facility "
+              f"(target 0.24)  {'PASS' if ok_e else 'FAIL'}")
+        print(f"  water  : -> {water_ml_onsite:.4f} mL onsite "
+              f"(target 0.26)  {'PASS' if ok_w else 'FAIL'}")
+    return ok_e and ok_w
 
 
 # ---------------------------------------------------------------------------
@@ -293,7 +523,7 @@ class UnitReading:
     def menu_bar_text(self) -> str:
         """Exactly what sits next to the icon. Empty string means glyph only."""
         m = self.multiplier
-        return f"\u00d7{m}" if m is not None else ""
+        return f"×{m}" if m is not None else ""
 
 
 def _fmt_count(count: float, unit: Unit) -> str:

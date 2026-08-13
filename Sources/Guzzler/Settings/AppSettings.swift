@@ -47,9 +47,27 @@ final class AppSettings: ObservableObject {
     var customLogRoots: [URL] { customLogPaths.map { URL(fileURLWithPath: $0) } }
     var preset: Preset { Presets.all[presetKey] ?? Presets.default }
 
+    /// Old preset keys retired when the water model moved from four presets
+    /// to six — remapped to their closest new equivalent so a user who'd
+    /// explicitly picked one doesn't get silently bounced to `balanced`
+    /// (the fallback `Presets.all[presetKey] ?? Presets.default` would
+    /// otherwise apply with no explanation).
+    private static let retiredPresetKeys: [String: String] = [
+        "industry_average": "legacy_pessimistic",
+        "google_reported": "google_calibration",
+    ]
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        presetKey = defaults.string(forKey: Keys.presetKey) ?? Presets.defaultKey
+        let storedPresetKey = defaults.string(forKey: Keys.presetKey) ?? Presets.defaultKey
+        let migratedPresetKey = Self.retiredPresetKeys[storedPresetKey] ?? storedPresetKey
+        presetKey = migratedPresetKey
+        if migratedPresetKey != storedPresetKey {
+            // `didSet` doesn't fire for a property's initial assignment in
+            // its own initializer — persist the migrated key explicitly so
+            // this only has to run once, not silently re-migrate every launch.
+            defaults.set(migratedPresetKey, forKey: Keys.presetKey)
+        }
         usageRange = UsageRange(rawValue: defaults.string(forKey: Keys.usageRange) ?? "") ?? .lifetime
         measurementSystem = MeasurementSystem(rawValue: defaults.string(forKey: Keys.measurementSystem) ?? "") ?? .metric
         launchAtLogin = defaults.bool(forKey: Keys.launchAtLogin)

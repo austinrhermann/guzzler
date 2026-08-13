@@ -11,7 +11,7 @@ struct TranscriptScannerTests {
         """
         let event = TranscriptScanner.parseLine(line, project: "test-project")
         #expect(event != nil)
-        #expect(event?.counts == TokenCounts(input: 10, cacheWrite5m: 20, cacheWrite1h: 30, cacheRead: 40, output: 50))
+        #expect(event?.counts == TokenCounts(input: 10, cacheWrite5m: 20, cacheWrite1h: 30, cacheRead: 40, output: 50, calls: 1))
         #expect(event?.modelClass == "sonnet")
         #expect(event?.dedupKey == "msg_1|req_abc")
         #expect(event?.project == "test-project")

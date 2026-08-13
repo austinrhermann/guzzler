@@ -27,26 +27,38 @@ enum Presets {
         "hyperscale_best": Preset(
             key: "hyperscale_best",
             label: "Hyperscale, best case",
-            pue: 1.15, wue: 0.19, wif: 1.20,
-            note: "AWS-reported WUE, efficient PUE, low-water grid mix."
+            pue: 1.10, wue: 0.12, wif: 0.30,
+            note: "AWS 2025 fleet WUE 0.12 L/kWh; heavy clean-energy PPA matching."
         ),
         "balanced": Preset(
             key: "balanced",
             label: "Balanced (default)",
-            pue: 1.20, wue: 0.50, wif: 2.18,
-            note: "Good-but-not-best cooling; US average water intensity for electricity generation (2.18 L/kWh)."
+            pue: 1.20, wue: 0.30, wif: 2.18,
+            note: "Microsoft fleet ~0.27–0.30 L/kWh; 2015 US attributional grid water intensity (2.18 L/kWh)."
         ),
-        "industry_average": Preset(
-            key: "industry_average",
-            label: "Industry average",
-            pue: 1.50, wue: 1.80, wif: 2.18,
-            note: "Green Grid / Meta-cited industry average WUE of 1.8 L/kWh."
+        "us_fleet": Preset(
+            key: "us_fleet",
+            label: "US fleet (measured)",
+            pue: 1.35, wue: 0.36, wif: 2.18,
+            note: "LBNL measured US aggregate site WUE 0.36 L/kWh (through 2023)."
         ),
-        "google_reported": Preset(
-            key: "google_reported",
-            label: "Google-reported (calibration floor)",
-            pue: 1.09, wue: 0.14, wif: 0.30,
-            note: "Back-solved to reproduce Google's 0.26 mL per median Gemini text prompt. Their grid and cooling are unusually water-light."
+        "federal_high": Preset(
+            key: "federal_high",
+            label: "Federal high estimate",
+            pue: 1.50, wue: 0.50, wif: 4.54,
+            note: "EESI/federal: 211 Bgal indirect water over 176 TWh in 2023 = 4.54 L/kWh."
+        ),
+        "legacy_pessimistic": Preset(
+            key: "legacy_pessimistic",
+            label: "Legacy pessimistic (upper bound)",
+            pue: 1.50, wue: 1.80, wif: 4.54,
+            note: "Old Green Grid 1.8 L/kWh 'industry average'. Not supported by measured fleet data (LBNL says 0.36). Upper bound only."
+        ),
+        "google_calibration": Preset(
+            key: "google_calibration",
+            label: "Google calibration (boundary check)",
+            pue: 1.09, wue: 1.18, wif: 0.00,
+            note: "Back-solved from Google's 0.26 mL / 0.24 Wh disclosure. WIF is 0 because Google's figure is cooling water only — a boundary calibration, not a Claude estimate."
         ),
     ]
 

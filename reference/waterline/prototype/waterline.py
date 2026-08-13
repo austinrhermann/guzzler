@@ -8,7 +8,7 @@ counts real tokens, and converts them to an estimated water footprint.
     python3 waterline.py                    # today
     python3 waterline.py --range week
     python3 waterline.py --range all --by-day
-    python3 waterline.py --preset industry_average
+    python3 waterline.py --preset legacy_pessimistic
     python3 waterline.py --compare-presets
     python3 waterline.py --json             # machine-readable, for the Swift app
     python3 waterline.py --watch            # live-updating terminal gauge
@@ -155,6 +155,7 @@ def _parse_line(raw_line: str, project: str) -> UsageEvent | None:
         ),
         cache_read=int(usage.get("cache_read_input_tokens") or 0),
         output=int(usage.get("output_tokens") or 0),
+        n_calls=1,  # this TokenCounts represents exactly one parsed line/call
     )
     if counts.total() == 0:
         return None

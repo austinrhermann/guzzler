@@ -136,7 +136,8 @@ enum TranscriptScanner {
             cacheWrite5m: intValue(usage["cache_creation_input_tokens"]),
             cacheWrite1h: cacheWrite1h,
             cacheRead: intValue(usage["cache_read_input_tokens"]),
-            output: intValue(usage["output_tokens"])
+            output: intValue(usage["output_tokens"]),
+            calls: 1 // this TokenCounts represents exactly one parsed line/call
         )
     }
 

@@ -15,8 +15,8 @@ derivation and sources in
 - Reads Claude Code's local transcripts at `~/.claude/projects/**/*.jsonl` —
   no API key, no login, no network access at all.
 - Converts token usage → energy → water through a transparent, sourced,
-  tunable chain of multiplications (four presets, from Google's own
-  disclosed figure up to an industry-average estimate).
+  tunable chain of multiplications (six presets, from Google's own
+  boundary calibration up to a legacy pessimistic upper bound).
 - Shows the running total in the menu bar as a filling glass, handing off
   to a gallon jug at 32 glasses, with a `×N` multiplier for further growth.
 - A lifetime ledger (`~/.guzzler/ledger.json`) survives log rotation and
@@ -79,7 +79,7 @@ swift run Guzzler          # dev loop — suppresses the Dock icon itself
 Guzzler.app/Contents/MacOS/Guzzler --json                       # lifetime-equivalent "all" scan
 Guzzler.app/Contents/MacOS/Guzzler --json --range today
 Guzzler.app/Contents/MacOS/Guzzler --json --range lifetime      # reads the persisted ledger
-Guzzler.app/Contents/MacOS/Guzzler --json --preset google_reported
+Guzzler.app/Contents/MacOS/Guzzler --json --preset google_calibration
 Guzzler.app/Contents/MacOS/Guzzler --json --units imperial
 ```
 

@@ -27,9 +27,10 @@ here.
   - **Below one glass, show millilitres**, not a fractional glass.
 - **The math is done and cross-checked.** `prototype/water_model.py` is the
   reference. `docs/WATER_MATH.md` has the derivation and sources. Port the
-  numbers exactly; a median chat prompt must come out at 0.62 mL on the
-  balanced preset. `prototype/sanity_check.py` is the regression test — the
-  Swift port must reproduce its table.
+  numbers exactly; a median chat prompt must come out at 1.29 mL total
+  (1.29 mL onsite+offsite; 0.13 mL onsite-only) on the balanced preset.
+  `prototype/sanity_check.py` is the regression test — the Swift port must
+  reproduce its table.
 - **The wave animation is tuned.** `studio/icon-studio.html` is a live bench.
   Open it, dial it in, hit *copy*, and paste the generated `WaveTuning` struct
   and `surfaceOffset(...)` into Swift. Defaults are already good: peak-to-peak
@@ -210,7 +211,9 @@ and confirm neither total moved.
 
 **M2 — model.** Port `water_model.py`, ladder included. Acceptance: a unit test
 reproduces `sanity_check.py`'s table to within floating-point noise — the
-0.62 mL median prompt, the four presets, and these ladder boundary cases:
+1.29 mL median prompt (balanced, total), the six presets, the Google boundary
+calibration (`calibrate_against_google()` must pass), and these ladder
+boundary cases:
 
 | input | must read | menu bar |
 |---|---|---|

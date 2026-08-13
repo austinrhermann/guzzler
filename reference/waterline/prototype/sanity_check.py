@@ -26,7 +26,7 @@ CASES = [
      TokenCounts(input=20, cache_read=80_000, output=900), "sonnet"),
     ("a full agentic session (2M cache read / 40k out)",
      TokenCounts(input=1_500, cache_write_5m=60_000,
-                 cache_read=2_000_000, output=40_000), "opus"),
+                 cache_read=2_000_000, output=40_000, n_calls=25), "opus"),
 ]
 
 PUBLISHED = [

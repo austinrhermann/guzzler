@@ -126,23 +126,26 @@ whatever logs currently exist.
 
 ## How the number is calculated
 
-Four multiplications, every constant sourced and tunable:
+Five multiplications, every constant sourced and tunable:
 
 ```
-tokens → IT energy → facility energy → water
+tokens → accelerator energy → IT energy → facility energy → water
 ```
 
-Token classes are weighted, because a cache read costs about 1/50th of an output
-token and cache reads dominate agentic coding traffic. Water counts both onsite
-cooling (WUE) and the water evaporated generating the electricity (WIF) — the
-second is the larger tap and the one most estimates forget.
+Token classes are weighted — a cache read is a KV tier transfer, not a forward
+pass, and is nearly free; residency is charged once, at write, instead. A
+decode-attention cross term scales with context length × output tokens, which
+matters a lot for agentic coding traffic. Water is reported as two numbers,
+always: onsite cooling (WUE) and offsite generation water (WIF) — the second
+is the larger tap and the one most estimates forget.
 
-A median chat prompt lands at **0.62 mL** on the default preset. Google's
-published figure for a median Gemini prompt is 0.26 mL; academic estimates for
-comparable workloads run 10–50 mL. Sitting between the operator's number and the
-researchers' is where an independent estimate should be.
+A median chat prompt lands at **1.29 mL total** (0.13 mL onsite-only) on the
+default preset. Google's published figure for a median Gemini prompt is
+0.26 mL cooling-only; academic estimates for comparable workloads run
+10–50 mL total. Sitting between the operator's number and the researchers' is
+where an independent estimate should be.
 
-Full derivation, sources, and the four presets: [`docs/WATER_MATH.md`](docs/WATER_MATH.md).
+Full derivation, sources, and the six presets: [`docs/WATER_MATH.md`](docs/WATER_MATH.md).
 
 ## What this is not
 
