@@ -211,7 +211,7 @@ and confirm neither total moved.
 
 **M2 — model.** Port `water_model.py`, ladder included. Acceptance: a unit test
 reproduces `sanity_check.py`'s table to within floating-point noise — the
-1.29 mL median prompt (balanced, total), the six presets, the Google boundary
+1.29 mL median prompt (balanced, total), all presets, the Google boundary
 calibration (`calibrate_against_google()` must pass), and these ladder
 boundary cases:
 

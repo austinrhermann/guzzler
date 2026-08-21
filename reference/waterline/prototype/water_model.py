@@ -201,6 +201,14 @@ class Preset:
         return onsite + offsite
 
 
+# The WIF boundary question, named rather than left as bare literals. Three
+# US numbers and one global number, all defensible, none interchangeable —
+# see docs/WATER_MATH.md's "Offsite: the power plants (WIF)" section.
+WIF_US_OPERATIONAL = 2.18     # npj Clean Water 2021 (2015 data), consumption at generation
+WIF_US_FEDERAL = 4.54         # EESI: 211 Bgal indirect / 176 TWh, US data centres, 2023
+WIF_US_LIFECYCLE = 5.00       # UNU-INWEH 2026, US — aggregate/lifecycle footprint method
+WIF_GLOBAL_LIFECYCLE = 9.90   # UNU-INWEH 2026, global average — same method
+
 PRESETS: Dict[str, Preset] = {
     "hyperscale_best": Preset(
         key="hyperscale_best",
@@ -215,16 +223,17 @@ PRESETS: Dict[str, Preset] = {
         label="Balanced (default)",
         pue=1.20,
         wue=0.30,
-        wif=2.18,
+        wif=WIF_US_OPERATIONAL,
         note="Microsoft fleet ~0.27-0.30 L/kWh; 2015 US attributional grid "
-             "water intensity (2.18 L/kWh).",
+             "water intensity (2.18 L/kWh). Operational boundary, not "
+             "lifecycle — see 'unu_us' for the lifecycle alternative.",
     ),
     "us_fleet": Preset(
         key="us_fleet",
         label="US fleet (measured)",
         pue=1.35,
         wue=0.36,
-        wif=2.18,
+        wif=WIF_US_OPERATIONAL,
         note="LBNL measured US aggregate site WUE 0.36 L/kWh (through 2023).",
     ),
     "federal_high": Preset(
@@ -232,18 +241,42 @@ PRESETS: Dict[str, Preset] = {
         label="Federal high estimate",
         pue=1.50,
         wue=0.50,
-        wif=4.54,
+        wif=WIF_US_FEDERAL,
         note="EESI/federal: 211 Bgal indirect water over 176 TWh in 2023 = "
              "4.54 L/kWh.",
+    ),
+    "unu_us": Preset(
+        key="unu_us",
+        label="UNU-INWEH US",
+        pue=1.20,
+        wue=0.30,
+        wif=WIF_US_LIFECYCLE,
+        note="UNU-INWEH (2026), 'Environmental Cost of Artificial "
+             "Intelligence', US grid water intensity. Lifecycle boundary — "
+             "this is the number a UN report will cite at you. See "
+             "docs/WATER_MATH.md for the operational-vs-lifecycle tension "
+             "with 'balanced'.",
+    ),
+    "unu_global": Preset(
+        key="unu_global",
+        label="UNU-INWEH global",
+        pue=1.20,
+        wue=0.30,
+        wif=WIF_GLOBAL_LIFECYCLE,
+        note="UNU-INWEH (2026) global average grid water intensity. Every "
+             "headline figure in that report is electricity x 9.9 with NO "
+             "cooling water included.",
     ),
     "legacy_pessimistic": Preset(
         key="legacy_pessimistic",
         label="Legacy pessimistic (upper bound)",
         pue=1.50,
         wue=1.80,
-        wif=4.54,
-        note="Old Green Grid 1.8 L/kWh 'industry average'. NOT supported by "
-             "measured fleet data (LBNL says 0.36). Upper bound only.",
+        wif=WIF_GLOBAL_LIFECYCLE,
+        note="Old Green Grid 1.8 L/kWh 'industry average' WUE (NOT "
+             "supported by measured fleet data — LBNL says 0.36) layered "
+             "with UNU-INWEH's global-lifecycle WIF (9.90, up from the "
+             "previous 4.54 federal figure). Upper bound only.",
     ),
     "google_calibration": Preset(
         key="google_calibration",
@@ -259,6 +292,50 @@ PRESETS: Dict[str, Preset] = {
 }
 
 DEFAULT_PRESET = "balanced"
+
+# ---------------------------------------------------------------------------
+# Grid water intensity by location — UNU-INWEH (2026), Fig. 7
+# ---------------------------------------------------------------------------
+#
+# Water footprint of ELECTRICITY GENERATION, L per kWh of grid electricity,
+# for the top data-centre host countries. Source: UNU-INWEH, "Environmental
+# Cost of Artificial Intelligence: Carbon, Water and Land Footprints" (2026),
+# https://unu.edu/inweh/collection/environmental-cost-of-AIs-Enrgy-Use-Carbon-water-and-land-footprints
+# — DOI 10.53328/INR26RMA002.
+#
+# CONSUMPTION, not withdrawal: US thermoelectric *withdrawal* is ~43 L/kWh,
+# an order of magnitude above the 5.0 for the US here.
+#
+# NOTE: the report's own "top 20" country table (reproduced in
+# docs/WATER_MATH.md) omits Japan even though it appears in the underlying
+# figure/dataset alongside the other 20 — carried here as 21 entries rather
+# than silently dropped. Flagged, not reconciled; check the primary source
+# if the discrepancy matters for your use.
+GRID_WIF: Dict[str, float] = {
+    "brazil": 29.0, "canada": 21.0, "switzerland": 21.0, "sweden": 21.0,
+    "united_kingdom": 20.0, "germany": 15.0, "italy": 15.0, "japan": 11.0,
+    "china": 10.0, "global_average": 9.9, "malaysia": 9.0, "netherlands": 9.0,
+    "india": 8.0, "russia": 8.0, "spain": 8.0, "france": 7.0,
+    "indonesia": 6.0, "ireland": 6.0, "australia": 6.0,
+    "united_states": 5.0, "hong_kong": 3.0,
+}
+
+
+def preset_for_region(region: str, pue: float = 1.20, wue: float = 0.30) -> Preset:
+    """Build a preset for a specific grid using the UNU-INWEH country table.
+
+    Same infrastructure assumptions as the 'unu_us'/'unu_global' presets
+    (PUE 1.20, onsite WUE 0.30) — only the offsite grid-water term (wif)
+    changes per country.
+    """
+    return Preset(
+        key=f"region_{region}",
+        label=region.replace("_", " ").title(),
+        pue=pue,
+        wue=wue,
+        wif=GRID_WIF[region],
+        note="UNU-INWEH (2026) Fig. 7 — grid water intensity by country.",
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -450,6 +527,48 @@ def calibrate_against_google(verbose: bool = False) -> bool:
         print(f"  water  : -> {water_ml_onsite:.4f} mL onsite "
               f"(target 0.26)  {'PASS' if ok_w else 'FAIL'}")
     return ok_e and ok_w
+
+
+def crosscheck_against_unu(verbose: bool = False) -> None:
+    """UNU-INWEH (2026) per-query energy, at the FACILITY boundary.
+
+    Google's calibration above anchors the chain at the *accelerator*
+    boundary. UNU-INWEH's per-query figures are grid draw — they apply a
+    grid intensity (9.9 L/kWh global, 422 gCO2e/kWh) directly to these
+    watt-hours, which only works if the Wh is metered at the facility. So
+    this checks a different end of the chain, using a source that had no
+    hand in setting IT_OVERHEAD:
+
+        short text generation   0.047 Wh
+        typical LLM response    0.420 Wh
+        long LLM response       1.900 Wh
+        SOTA LLM range          0.3 to >10 Wh/query
+
+    Unlike calibrate_against_google() this is not a pass/fail gate — one
+    band (short replies) disagrees by ~4x, most likely because UNU's figure
+    there is explicitly a compact/distilled model, not a Sonnet-class one.
+    It prints for inspection rather than asserting.
+    """
+    bands = [
+        ("short reply (300 in / 80 out)",
+         TokenCounts(input=300, output=80), 0.047, "short text gen", "sonnet"),
+        ("median chat (500 in / 300 out)",
+         TokenCounts(input=500, output=300), 0.420, "typical LLM", "sonnet"),
+        ("long chat (1k in / 1.5k out)",
+         TokenCounts(input=1_000, output=1_500), 1.900, "long LLM", "sonnet"),
+    ]
+    if verbose:
+        print(f"{'scenario':<34} {'ours (Wh fac)':>14} {'UNU':>8}  {'ratio':>6}  label")
+        for name, counts, target, label, model_class in bands:
+            fac = water_breakdown(counts, model_class=model_class)["energy_wh_facility"]
+            print(f"{name:<34} {fac:>14.3f} {target:>8.3f}  {fac/target:>5.2f}x  {label}")
+        opus = TokenCounts(input=2_000, output=4_000)
+        hi = water_breakdown(opus, model_class="opus")["energy_wh_facility"]
+        print(f"\n  Opus 2k/4k reasoning turn: {hi:.1f} Wh facility, vs UNU's "
+              f"'>10 Wh' ceiling for SOTA LLMs.")
+        print("  Their range surveys chat queries, not extended thinking — but if "
+              "MODEL_ENERGY_MULTIPLIER['opus'] is too high, this is the scenario "
+              "that would show it first.")
 
 
 # ---------------------------------------------------------------------------

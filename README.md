@@ -15,8 +15,10 @@ derivation and sources in
 - Reads Claude Code's local transcripts at `~/.claude/projects/**/*.jsonl` —
   no API key, no login, no network access at all.
 - Converts token usage → energy → water through a transparent, sourced,
-  tunable chain of multiplications (six presets, from Google's own
-  boundary calibration up to a legacy pessimistic upper bound).
+  tunable chain of multiplications (eight presets plus a per-country
+  picker built from a UN University water-footprint report, from
+  Google's own boundary calibration up to a legacy pessimistic upper
+  bound).
 - Shows the running total in the menu bar as a filling glass, handing off
   to a gallon jug at 32 glasses, with a `×N` multiplier for further growth.
 - A lifetime ledger (`~/.guzzler/ledger.json`) survives log rotation and
@@ -32,8 +34,10 @@ derivation and sources in
 This is an **estimate, accurate to roughly an order of magnitude** — not a
 measurement.
 
-Full derivation, sources, and the preset comparison table:
-[`docs/WATER_MATH.md`](reference/waterline/docs/WATER_MATH.md).
+Full derivation, sources — including
+[UNU-INWEH (2026)](https://unu.edu/inweh/collection/environmental-cost-of-AIs-Enrgy-Use-Carbon-water-and-land-footprints),
+whose per-country grid data backs the region picker — and the preset
+comparison table: [`docs/WATER_MATH.md`](reference/waterline/docs/WATER_MATH.md).
 
 ## Install
 

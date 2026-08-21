@@ -10,12 +10,19 @@ struct WaterModelTests {
     @Test("median chat prompt matches sanity_check.py's table across all presets")
     func medianChatPrompt() {
         let counts = TokenCounts(input: 500, output: 300)
+        // legacy_pessimistic's expected value changed (was 3.809947) when its
+        // wif moved 4.54 -> 9.90 (UNU-INWEH global-lifecycle figure). unu_us
+        // and unu_global are new. All values verified against
+        // reference/waterline/prototype/water_model.py's water_ml() for the
+        // same token counts/preset constants.
         let cases: [(String, Double)] = [
             ("hyperscale_best", 0.199126),
             ("balanced", 1.290337),
             ("us_fleet", 1.461586),
+            ("unu_us", 2.787766),
             ("federal_high", 3.234693),
-            ("legacy_pessimistic", 3.809947),
+            ("unu_global", 5.389680),
+            ("legacy_pessimistic", 7.367667),
             ("google_calibration", 0.522153),
         ]
         for (key, expected) in cases {
@@ -32,12 +39,15 @@ struct WaterModelTests {
         // cross-term would treat the entire ~2M-token pile as one call's
         // context and wildly overshoot (see sanity_check.py's own history).
         let counts = TokenCounts(input: 1_500, cacheWrite5m: 60_000, cacheRead: 2_000_000, output: 40_000, calls: 25)
+        // See medianChatPrompt() above for provenance of the new/changed rows.
         let cases: [(String, Double)] = [
             ("hyperscale_best", 183.874240),
             ("balanced", 1191.505075),
             ("us_fleet", 1349.636922),
+            ("unu_us", 2574.239360),
             ("federal_high", 2986.934876),
-            ("legacy_pessimistic", 3518.127125),
+            ("unu_global", 4976.862763),
+            ("legacy_pessimistic", 6803.346880),
             ("google_calibration", 482.159118),
         ]
         for (key, expected) in cases {
@@ -49,6 +59,28 @@ struct WaterModelTests {
     @Test("balanced preset's litres-per-kWh matches the documented figure")
     func balancedPresetConstant() {
         #expect(abs(Presets.all["balanced"]!.litresPerKwhIT() - 2.916) < 1e-9)
+    }
+
+    @Test("UNU-INWEH presets' litres-per-kWh match WATER_MATH.md's presets table")
+    func unuPresetConstants() {
+        #expect(abs(Presets.all["unu_us"]!.litresPerKwhIT() - 6.30) < 1e-9)
+        #expect(abs(Presets.all["unu_global"]!.litresPerKwhIT() - 12.18) < 1e-9)
+        #expect(abs(Presets.all["legacy_pessimistic"]!.litresPerKwhIT() - 16.65) < 1e-9)
+    }
+
+    @Test("region presets carry the UNU-INWEH per-country grid water intensity")
+    func regionPresets() {
+        #expect(Presets.all["region_united_states"]!.wif == 5.0)
+        #expect(Presets.all["region_brazil"]!.wif == 29.0)
+        #expect(Presets.regionOrder.count == 21)
+
+        // "Same tokens, same hardware, a working day of Claude Code" —
+        // WATER_MATH.md documents a ~5.6x US-to-Brazil ratio for this exact
+        // scenario; reproduced here from the Swift port independently.
+        let workingDay = TokenCounts(cacheWrite5m: 2_000_000, cacheRead: 30_000_000, output: 150_000, calls: 400)
+        let us = WaterModel.waterML(workingDay, preset: Presets.all["region_united_states"]!)
+        let brazil = WaterModel.waterML(workingDay, preset: Presets.all["region_brazil"]!)
+        #expect(abs(brazil / us - 5.57) < 0.05, "got \(brazil / us)x")
     }
 
     @Test("Google boundary calibration: accelerator 0.10 Wh reproduces facility 0.24 Wh / onsite 0.26 mL")

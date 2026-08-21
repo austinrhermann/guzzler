@@ -145,7 +145,10 @@ default preset. Google's published figure for a median Gemini prompt is
 10–50 mL total. Sitting between the operator's number and the researchers' is
 where an independent estimate should be.
 
-Full derivation, sources, and the six presets: [`docs/WATER_MATH.md`](docs/WATER_MATH.md).
+Full derivation, sources — including
+[UNU-INWEH (2026)](https://unu.edu/inweh/collection/environmental-cost-of-AIs-Enrgy-Use-Carbon-water-and-land-footprints)
+— and the eight presets plus a per-country grid-water table:
+[`docs/WATER_MATH.md`](docs/WATER_MATH.md).
 
 ## What this is not
 

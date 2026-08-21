@@ -10,8 +10,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from water_model import (LADDER, PRESETS, TokenCounts, format_volume,
-                         it_energy_wh, next_milestone, water_ml, water_units)
+from water_model import (LADDER, PRESETS, TokenCounts, crosscheck_against_unu,
+                         format_volume, it_energy_wh, next_milestone,
+                         water_ml, water_units)
 
 CASES = [
     ("median chat prompt (500 in / 300 out)",
@@ -62,6 +63,10 @@ def main() -> int:
     for label, counts, mc in CASES[:4]:
         wh = it_energy_wh(counts, mc)
         print(f"  {label:<{W}} {wh:>8.3f} Wh")
+
+    print("\n\nUNU-INWEH CROSS-CHECK (independent, facility boundary)")
+    print("-" * 72)
+    crosscheck_against_unu(verbose=True)
 
     print("\n\nPER-MILLION-TOKEN REFERENCE (balanced preset, sonnet)")
     print("-" * 72)

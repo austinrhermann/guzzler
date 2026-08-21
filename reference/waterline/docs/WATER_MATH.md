@@ -46,6 +46,9 @@ Cross-checks, **all stated at their own boundary**:
 | Epoch AI (2025), GPT-4o class on H100s | ~0.3 Wh/query | accelerator-ish |
 | OpenAI / Altman (2025), avg ChatGPT query | 0.34 Wh | unspecified |
 | *Joule* (2026), >200B params on H100 nodes | 0.31 Wh/query median, IQR 0.16–0.60 | accelerator-ish |
+| UNU-INWEH (2026), typical LLM response | **0.42 Wh** | facility (grid draw) |
+| UNU-INWEH (2026), long LLM response | 1.90 Wh | facility (grid draw) |
+| UNU-INWEH (2026), SOTA LLM range | 0.3 to >10 Wh/query | facility (grid draw) |
 
 A 500-in / 300-out prompt comes out at **0.20 Wh accelerator**, which is **2×
 Google's comparable 0.10 Wh** and squarely in Epoch's range. It is *not* "just
@@ -161,6 +164,14 @@ The uncomfortable part: this multiplier is derived from *Google's* stack, where
 TPU pods, host ratios and reservation policy are all Google-specific. It is the
 best public number available and it is one data point.
 
+**Independent confirmation that it belongs there.** UNU-INWEH (2026) puts a
+typical LLM response at 0.42 Wh of grid draw. Our median chat prompt lands at
+0.53 Wh facility — 1.26x theirs. Without `it_overhead`, the same prompt would
+be 0.24 Wh, or **0.57x theirs**. The correction moves the model from clearly
+too low to close and slightly high, against a source that had no involvement in
+deriving it. That is the strongest evidence in this document that the missing
+link was real.
+
 ---
 
 ## Link 3 — IT energy to facility energy
@@ -210,37 +221,104 @@ must not be paired with a WIF — that double-counts the whole offsite tap.
 
 ### Offsite: the power plants (WIF)
 
-The bigger tap, and the one operator disclosures omit.
+The bigger tap, and the one operator disclosures omit. It is also the single
+largest source of disagreement in this entire document.
 
-The **US average water intensity for electricity generation was 2.18 L/kWh**
-(2015, *npj Clean Water*). Two things about that number:
+**Four defensible numbers for the same quantity:**
 
-**It's dominated by hydro.** Reconstructing it from per-technology consumption
-factors and the 2015 mix: hydro contributes roughly 1.0 L/kWh — about **45% of
-the total, from 6% of generation** — through reservoir evaporation. Whether
-reservoir evaporation should be charged to electricity at all is genuinely
-contested (the reservoir also serves flood control, irrigation, recreation), and
-it has nothing to do with the *marginal* generator serving a 24/7 datacenter
-load, which in most US markets is gas combined-cycle at 0.6–0.75 L/kWh
-wet-tower or ~0.01 dry-cooled.
+| Source | L/kWh | Scope |
+|---|---|---|
+| *npj Clean Water* (2021), 2015 US average | **2.18** | operational consumption at generation |
+| EESI / federal, US data centres 2023 | 4.54 | 211 Bgal indirect over 176 TWh |
+| **UNU-INWEH (2026), United States** | **5.00** | aggregate / lifecycle |
+| UNU-INWEH (2026), global average | 9.90 | aggregate / lifecycle |
 
-**Grid-mix drift is not the issue.** Rerunning the same calculation on the 2025
+Two of the four cluster near 5, which makes the 2.18 default look like a floor
+rather than a centre. But the spread is probably **a boundary difference, not a
+disagreement**. The UNU factors come from "aggregate footprint" and
+system-of-systems studies (Ristic 2019, Obringer 2021, Mahlooji 2020) that
+appear to include plant construction and the fuel supply chain, where the *npj*
+figure is operational evaporation only. Since Waterline explicitly excludes
+embodied water elsewhere — chip fabrication is called out as invisible here —
+an operational WIF is the self-consistent default. Switching to the lifecycle
+number without also adding chip-fab water would be picking the boundary that
+gives the bigger figure.
+
+That is a judgement call and it should be visible: the `unu_us` preset is one
+flag away, and it more than doubles the headline.
+
+**All of them are consumption, not withdrawal.** US thermoelectric *withdrawal*
+is roughly 43 L/kWh, an order of magnitude above even the 9.9.
+
+One terminology fix carried over from v1, still relevant at any of the four
+WIF figures above: once-through coal cooling *withdraws* ~132.5 L/kWh and
+*consumes* only ~0.4–0.9; a recirculating wet *tower* consumes ~2.6 and
+withdraws only ~2.9. v1 paired a once-through withdrawal figure with a low
+consumption figure and called the result "wet-cooled," understating tower
+consumption roughly 5×. All of Waterline's WIF presets are consumption
+figures, and mixing in a withdrawal number from a different cooling
+technology is the fastest way to quietly re-introduce that error.
+
+### It's dominated by hydro, and the UNU data proves it
+
+Reconstructing the 2.18 from per-technology factors and the 2015 mix, hydro
+contributes roughly 1.0 L/kWh — about **45% of the total from 6% of
+generation** — through reservoir evaporation.
+
+UNU-INWEH's country table settles the question. Ranked by grid water intensity,
+the four thirstiest data-centre host countries are **Brazil (29), Canada (21),
+Switzerland (21) and Sweden (21)** — the four most hydro-dominated grids in the
+set. Brazil is 88% renewable and sits **77% below** the global average on
+carbon while sitting **193% above** it on water. The report's own framing is
+that low-carbon is not automatically low-water; the mechanism is reservoir
+evaporation.
+
+Whether that evaporation should be charged to electricity at all is genuinely
+contested — the reservoir also serves flood control, irrigation and recreation
+— and it has nothing to do with the *marginal* generator serving a 24/7
+datacenter load, which in most US markets is gas combined-cycle at 0.6–0.75
+L/kWh wet-tower or ~0.01 dry-cooled.
+
+**Grid-mix drift is not the issue.** Rerunning the 2.18 calculation on the 2025
 mix gives ~1.94 L/kWh — only 11% lower, because hydro and nuclear shares are
-flat and they dominate. Coal's collapse is largely offset by gas growth. So
-"2015 is stale" is *not* the critique; the attribution method is.
+flat and they dominate. "2015 is stale" is not the critique; the attribution
+method is.
 
-Pulling the other way, a federal estimate put US data centre indirect water
-consumption at ~211 billion gallons against 176 TWh in 2023 — **4.54 L/kWh**,
-more than double the *npj* figure.
+### Location, from the UNU country table
 
-So the defensible range for WIF is roughly **0.3 to 4.5, a factor of 15**, on a
-term that is 80%+ of the total. This is the dominant uncertainty in the whole
-model and the presets are built to span it.
+Water footprint of electricity generation, L per kWh of grid draw
+(UNU-INWEH 2026, Fig. 7 — the top 20 data-centre host countries):
 
-One terminology fix from v1: once-through coal cooling withdraws ~132.5 L/kWh
-and consumes ~0.4–0.9; a recirculating wet *tower* consumes ~2.6 and withdraws
-only ~2.9. v1 paired a once-through withdrawal with a low consumption figure and
-called it "wet-cooled", understating tower consumption ~5×.
+| | L/kWh | | L/kWh | | L/kWh |
+|---|---|---|---|---|---|
+| Brazil | 29 | China | 10 | France | 7 |
+| Canada | 21 | *global avg* | *9.9* | Indonesia | 6 |
+| Switzerland | 21 | Malaysia | 9 | Ireland | 6 |
+| Sweden | 21 | Netherlands | 9 | Australia | 6 |
+| United Kingdom | 20 | India | 8 | **United States** | **5** |
+| Germany | 15 | Russia | 8 | Hong Kong | 3 |
+| Italy | 15 | Spain | 8 | | |
+
+Same tokens, same hardware, a working day of Claude Code:
+
+| Grid | WIF | total water |
+|---|---|---|
+| United States | 5.0 | **5.17 L** |
+| Ireland | 6.0 | 6.15 L |
+| Netherlands | 9.0 | 9.10 L |
+| global average | 9.9 | 9.99 L |
+| Germany | 15.0 | 15.00 L |
+| Sweden | 21.0 | 20.91 L |
+| Brazil | 29.0 | 28.78 L |
+
+**5.6x between US and Brazil for identical work.** `preset_for_region()` takes
+any of these. Anthropic serves across multiple clouds and regions and does not
+disclose the split, so the US figure is an assumption, not a fact.
+
+**A note on completeness:** the code's `GRID_WIF` table carries 21 entries,
+not the 20 shown above — Japan (11 L/kWh) is present in the underlying
+UNU-INWEH dataset but falls outside this particular Fig. 7 "top 20" cut.
+Flagged here rather than silently dropped or force-fit into the table above.
 
 ### Putting it together
 
@@ -262,8 +340,10 @@ overhead too.
 | `hyperscale_best` | 1.10 | 0.12 | 0.30 | 0.12 | **0.45** |
 | **`balanced` (default)** | 1.20 | 0.30 | 2.18 | 0.30 | **2.92** |
 | `us_fleet` | 1.35 | 0.36 | 2.18 | 0.36 | **3.30** |
+| `unu_us` | 1.20 | 0.30 | 5.00 | 0.30 | **6.30** |
 | `federal_high` | 1.50 | 0.50 | 4.54 | 0.50 | **7.31** |
-| `legacy_pessimistic` | 1.50 | 1.80 | 4.54 | 1.80 | **8.61** |
+| `unu_global` | 1.20 | 0.30 | 9.90 | 0.30 | **12.18** |
+| `legacy_pessimistic` | 1.50 | 1.80 | 9.90 | 1.80 | **16.65** |
 | `google_calibration` | 1.09 | 1.18 | **0.00** | 1.18 | **1.18** |
 
 (L per kWh of IT energy.)
@@ -289,6 +369,30 @@ The code asserts this on every run, and it should stay asserted:
 If an edit to `it_overhead` or the calibration preset breaks this, the edit is
 wrong.
 
+### Second, independent cross-check
+
+Google calibrates the chain at the *accelerator* boundary. UNU-INWEH's
+per-query figures are grid draw — they apply 9.9 L/kWh and 422 gCO₂e/kWh
+straight to them, which only works at the *facility* boundary. So this checks a
+different end of the chain, using a source that had no hand in setting
+`it_overhead`:
+
+| Scenario | ours (Wh facility) | UNU | ratio |
+|---|---|---|---|
+| median chat (500/300) | 0.53 | 0.42 "typical LLM" | **1.26x** |
+| long chat (1k/1.5k) | 2.28 | 1.90 "long LLM" | **1.20x** |
+| short reply (300/80) | 0.19 | 0.047 "short text gen" | 3.94x |
+
+The first two agreeing to within 26% across two unrelated methodologies is
+about as good as this field gets. The third is not a failure: UNU's 0.047 Wh is
+explicitly a *compact or distilled* model, not a Sonnet-class one.
+
+One flag. An Opus 2k-in/4k-out reasoning turn comes out at **24.2 Wh facility**,
+above UNU's ">10 Wh" ceiling for state-of-the-art LLMs. Their range surveys
+chat queries rather than extended thinking, and 3.3x the output tokens at 4x
+the model size gets you there legitimately — but if `MODEL_SCALE["opus"] = 4.0`
+is too aggressive, this is the scenario where it would show up first.
+
 ---
 
 ## Sanity check
@@ -310,13 +414,13 @@ printed next to it.
 
 Across presets, total water:
 
-| Scenario | best | **balanced** | us_fleet | federal |
-|---|---|---|---|---|
-| median chat prompt | 0.20 mL | **1.29 mL** | 1.46 mL | 3.23 mL |
-| long reasoning turn | 9.08 mL | **58.9 mL** | 66.7 mL | 148 mL |
-| warm Claude Code turn | 0.87 mL | **5.61 mL** | 6.36 mL | 14.1 mL |
-| agentic session | 136 mL | **879 mL** | 996 mL | 2.20 L |
-| working day | 369 mL | **2.39 L** | 2.71 L | 5.99 L |
+| Scenario | best | **balanced** | federal | unu_us | unu_global |
+|---|---|---|---|---|---|
+| median chat prompt | 0.20 mL | **1.29 mL** | 3.23 mL | 2.79 mL | 5.39 mL |
+| long reasoning turn | 9.08 mL | **58.9 mL** | 148 mL | 127 mL | 246 mL |
+| warm Claude Code turn | 0.87 mL | **5.61 mL** | 14.1 mL | 12.1 mL | 23.4 mL |
+| agentic session | 136 mL | **879 mL** | 2.20 L | 1.90 L | 3.67 L |
+| working day | 369 mL | **2.39 L** | 5.99 L | 5.17 L | 9.99 L |
 
 ### External comparison, at matched boundaries
 
@@ -394,23 +498,33 @@ itself called the largest source of error, at 8–20× — was exposed nowhere.
 
 There are now **two orthogonal axes**. Working day, total water:
 
-| energy scenario | best | balanced | us_fleet | federal |
-|---|---|---|---|---|
-| low (0.2×) | 73.8 mL | 478 mL | 542 mL | 1.20 L |
-| **mid (1.0×)** | 369 mL | **2.39 L** | 2.71 L | 5.99 L |
-| high (4.0×) | 1.48 L | 9.56 L | 10.8 L | 24.0 L |
+| energy scenario | best | balanced | federal | unu_us | unu_global |
+|---|---|---|---|---|---|
+| low (0.2x) | 73.8 mL | 478 mL | 1.20 L | 1.03 L | 2.00 L |
+| **mid (1.0x)** | 369 mL | **2.39 L** | 5.99 L | 5.17 L | 9.99 L |
+| high (4.0x) | 1.48 L | 9.56 L | 24.0 L | 20.7 L | 39.9 L |
 
-Full span: **73.8 mL to 24.0 L — a factor of 325.** Call it two and a half orders
-of magnitude, and say so in the UI. The point estimate is a centre of mass, not
-an answer.
+Full span, `hyperscale_best`/low to `legacy_pessimistic`/high: **73.8 mL to
+54.6 L — a factor of 740.** Call it two and a half orders of magnitude, and say
+so in the UI. The point estimate is a centre of mass, not an answer.
 
----
+Note what the two axes do differently. The energy axis is symmetric ignorance —
+we don't know Anthropic's batching. The water axis is mostly **a boundary
+choice plus a location assumption**, both of which are decisions rather than
+unknowns, and both of which should be surfaced as such.
 
 ## What this model does NOT include
 
-- **Training.** Amortised training water is excluded entirely. Mistral's LCA
-  attributes 91% of its model's lifetime water to training, so this is not a
-  small omission — it's a deliberate scope choice, matching Google's.
+- **Training.** Amortised training water is excluded entirely — a deliberate
+  scope choice, matching Google's. The two available data points look like they
+  contradict each other and don't: Mistral's LCA attributes **91% of lifetime
+  water to training**, while UNU-INWEH puts inference at **80–90% of total AI
+  energy use**. The difference is usage volume. Mistral Large 2 was measured
+  over 18 months of modest traffic; ChatGPT-scale usage (2.5B prompts/day)
+  flips the ratio entirely. Claude is closer to the second regime, so excluding
+  training probably omits 10–20% of the total rather than 91% of it. That's a
+  better justification for the scope than v1 had, but it should be stated as
+  the assumption it is.
 - **Embodied water.** Chip fabrication is water-intensive and invisible here.
 - **Location and season.** Water in a stressed watershed in August is not the
   same good as water in Michigan in April. A single litre figure flattens
@@ -451,11 +565,29 @@ has misunderstood it, and the UI should make that hard to do.
 | 14 | Uncertainty axis covered Link 4 only | understated span ~30× |
 | 15 | Opus 3.0× ignored parallelism overhead | → 4.0× |
 
+### v3 — UNU-INWEH (2026) incorporated
+
+| # | Change | Effect |
+|---|---|---|
+| 16 | Independent facility-boundary cross-check added | validates `it_overhead`; 1.26x / 1.20x agreement |
+| 17 | WIF boundary made explicit (operational vs lifecycle) | 2.18 vs 5.00 vs 9.90, a 4.5x choice |
+| 18 | `unu_us` and `unu_global` presets | default → 2.16x and 4.18x |
+| 19 | Per-country grid WIF table + `preset_for_region()` | 5.6x US-to-Brazil for identical work |
+| 20 | Hydro-attribution claim now evidenced, not reasoned | Brazil/Canada/Switzerland/Sweden rank 1–4 |
+| 21 | Training-exclusion justification rebuilt | inference is 80–90% at Claude's usage scale |
+| 22 | Uncertainty span recomputed on true extremes | 325x → **740x** |
+
 Net on a working day: **1.95 L → 2.39 L** (+23%). Net on a median chat prompt:
 0.62 mL → 1.29 mL (+108%). The corrections do not all point the same way — the
 +2.2× boundary fix is substantially offset by the cache-read collapse — which is
 why they had to be worked through individually rather than estimated in
 aggregate.
+
+Nothing in the UNU report changes the default output. What it changes is how
+defensible the default is: the energy chain now has two independent
+confirmations at two different boundaries, and the water term now has an
+explicit, sourced, four-way boundary spread instead of a single number with a
+hand-wave attached.
 
 ---
 
@@ -485,5 +617,16 @@ aggregate.
 - Mistral AI LCA with ADEME and Carbone 4 — 45 mL per 400-token Le Chat
   response; full lifecycle boundary; training is 91% of total water.
 - Li et al. — a 500 mL bottle per ~10–50 medium GPT-3 responses.
+- UNU-INWEH (2026), Aczel, Chamanara, Matin, Farsi, Marwala & Madani,
+  *Environmental Cost of AI's Energy Use: Carbon, Water and Land
+  Footprints*, ISBN 978-92-808-6141-9, doi:10.53328/INR26RMA002 —
+  [unu.edu/inweh/collection/environmental-cost-of-AIs-Enrgy-Use-Carbon-water-and-land-footprints](https://unu.edu/inweh/collection/environmental-cost-of-AIs-Enrgy-Use-Carbon-water-and-land-footprints).
+  Grid water intensity by country (global average 9.9 L/kWh, US 5.0),
+  per-query energy bands, inference at 80–90% of total AI energy. Every
+  headline water figure in the report is electricity x 9.9 with **no
+  cooling water included**; verified by reproducing ten of their published
+  totals to within 6%. Their intensity factors trace to Ristic 2019,
+  Obringer 2021, Mahlooji 2020 and Chamanara 2023 — check those for the
+  exact boundary before mixing with operational-only figures.
 - Macknick et al. / NREL — per-technology water consumption and withdrawal
   factors used to decompose the 2.18 figure.
